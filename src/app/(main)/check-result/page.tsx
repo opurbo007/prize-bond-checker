@@ -12,11 +12,19 @@ interface CheckResultItem {
   cards: string[];
 }
 
+interface PrizeGroup {
+  rank: number;
+  rankLabel: string;
+  amount: number;
+  numbers: string[];
+}
+
 interface CheckResultData {
   totalWinningNumbers: number;
   savedBondCount: number;
   matchedCount: number;
   results: CheckResultItem[];
+  prizeGroups: PrizeGroup[];
 }
 
 interface CheckResultResponse {
@@ -81,6 +89,10 @@ export default function CheckResultPage() {
     }
   }
 
+  const matchedNumbers = new Set(
+    result?.results.filter((item) => item.matched).map((item) => item.number) ?? [],
+  );
+
   return (
     <main className="mx-auto max-w-3xl px-4 py-8">
       <div className="mb-6">
@@ -143,47 +155,88 @@ export default function CheckResultPage() {
           </div>
 
           {result.results.length > 0 && (
-            <ul className="mt-4 space-y-3">
-              {result.results.map((item) => (
-                <li
-                  key={item.number}
-                  className={`rounded-lg border p-4 ${
-                    item.matched
-                      ? "border-emerald-200 bg-emerald-50"
-                      : "border-gray-200 bg-white"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="font-mono text-lg font-semibold tracking-wider text-gray-900">
-                      {item.number}
-                    </span>
-                    {item.matched ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        {item.rankLabel}
+            <div className="mt-6">
+              <h2 className="text-lg font-semibold text-gray-900">Your saved bonds</h2>
+              <ul className="mt-3 space-y-3">
+                {result.results.map((item) => (
+                  <li
+                    key={item.number}
+                    className={`rounded-lg border p-4 ${
+                      item.matched
+                        ? "border-emerald-200 bg-emerald-50"
+                        : "border-gray-200 bg-white"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="font-mono text-lg font-semibold tracking-wider text-gray-900">
+                        {item.number}
                       </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-600">
-                        <XCircle className="h-3.5 w-3.5" />
-                        No match
-                      </span>
+                      {item.matched ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          {item.rankLabel}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-600">
+                          <XCircle className="h-3.5 w-3.5" />
+                          No match
+                        </span>
+                      )}
+                    </div>
+
+                    {item.matched && item.amount !== null && (
+                      <p className="mt-2 text-sm font-medium text-emerald-800">
+                        Amount: Tk {item.amount.toLocaleString("en-IN")}
+                      </p>
                     )}
+
+                    {item.cards.length > 0 && (
+                      <p className="mt-1 text-xs text-gray-500">
+                        Saved in: {item.cards.join(", ")}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {result.prizeGroups.length > 0 && (
+            <div className="mt-8">
+              <h2 className="text-lg font-semibold text-gray-900">All winning numbers</h2>
+              <p className="mt-1 text-xs text-gray-500">
+                Numbers highlighted in green are in your saved bonds.
+              </p>
+              <div className="mt-4 space-y-4">
+                {result.prizeGroups.map((group) => (
+                  <div
+                    key={group.rank}
+                    className="rounded-lg border border-gray-200 bg-white p-4"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="font-semibold text-gray-900">{group.rankLabel}</h3>
+                      <span className="text-sm font-medium text-gray-700">
+                        Tk {group.amount.toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                    <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+                      {group.numbers.map((number) => (
+                        <span
+                          key={number}
+                          className={`rounded-md px-2 py-1 text-center font-mono text-sm tracking-wider ${
+                            matchedNumbers.has(number)
+                              ? "bg-emerald-100 font-semibold text-emerald-800"
+                              : "bg-gray-50 text-gray-700"
+                          }`}
+                        >
+                          {number}
+                        </span>
+                      ))}
+                    </div>
                   </div>
-
-                  {item.matched && item.amount !== null && (
-                    <p className="mt-2 text-sm font-medium text-emerald-800">
-                      Amount: Tk {item.amount.toLocaleString("en-IN")}
-                    </p>
-                  )}
-
-                  {item.cards.length > 0 && (
-                    <p className="mt-1 text-xs text-gray-500">
-                      Saved in: {item.cards.join(", ")}
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ul>
+                ))}
+              </div>
+            </div>
           )}
         </section>
       )}

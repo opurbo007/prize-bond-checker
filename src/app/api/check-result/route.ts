@@ -169,6 +169,12 @@ export async function POST(req: NextRequest) {
     });
     const { results, savedBondCount, matchedCount } =
       matchSavedBondsToPrizeResult(parsed, savedBonds);
+    const prizeGroups = parsed.groups.map((group) => ({
+      rank: group.rank,
+      rankLabel: group.rankLabel,
+      amount: group.amount,
+      numbers: group.numbers,
+    }));
 
     return NextResponse.json(
       new ApiResponse(
@@ -178,6 +184,7 @@ export async function POST(req: NextRequest) {
           savedBondCount,
           matchedCount,
           results,
+          prizeGroups,
         },
         "Result checked",
       ),
