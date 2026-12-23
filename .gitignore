@@ -36,6 +36,15 @@ yarn-error.log*
 # vercel
 .vercel
 
+# training data (private)
+/train/
+ml/__pycache__/
+ml/crops/
+ml/digit_raw/
+ml/synthetic_raw/
+ml/eval_mistakes/
+ml/train_log.txt
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts

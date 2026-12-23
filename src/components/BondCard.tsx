@@ -4,8 +4,14 @@ import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import Link from "next/link";
-import Tesseract from "tesseract.js";
 import { SwitchCamera } from "lucide-react";
+import {
+  DOUBTFUL_THRESHOLD,
+  GUIDE_BOX,
+  HIGH_CONFIDENCE_THRESHOLD,
+  preloadDigitModel,
+  recognizeBondFrame,
+} from "@/lib/bondDigitModel";
 import RangeBondDialog from "@/components/RangeBondDialog";
 import {
   DropdownMenu,
@@ -30,6 +36,19 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+
+interface DetectedNumber {
+  value: string;
+  confidences?: number[];
+  digitCrops?: string[];
+  lineCrop?: string;
+}
+
+interface ScannedFrame {
+  number: string;
+  confidences: number[];
+  at: number;
+}
 
 interface BondCardProps {
   cardId: string;
@@ -62,19 +81,26 @@ export default function BondCard({
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [editName, setEditName] = useState(name);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
-  const [previewNumbers, setPreviewNumbers] = useState<{ value: string }[]>([]);
+  const [previewNumbers, setPreviewNumbers] = useState<DetectedNumber[]>([]);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [isRangeOpen, setIsRangeOpen] = useState(false);
-  const [scanning, setScanning] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [facingMode, setFacingMode] = useState<"environment" | "user">(
     "environment",
   );
   const [switching, setSwitching] = useState(false);
+  const [modelState, setModelState] = useState<"loading" | "ready" | "error">(
+    "loading",
+  );
+  const [scanStatus, setScanStatus] = useState("Starting camera...");
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const [ocrBuffer, setOcrBuffer] = useState<Record<string, number>>({});
+  const scanningRef = useRef(false);
+  const modelReadyRef = useRef(false);
+  const previewOpenRef = useRef(false);
+  const previewNumbersRef = useRef<DetectedNumber[]>([]);
+  const recentFramesRef = useRef<ScannedFrame[]>([]);
 
   // Convert Bangla digits to English
   const convert = (text: string) => {
@@ -92,13 +118,6 @@ export default function BondCard({
     };
     return text.replace(/[০-৯]/g, (d) => map[d]);
   };
-
-  const extractNumbers = (text: string) =>
-    text
-      .replace(/[^\d০-৯]/g, " ")
-      .split(/\s+/)
-      .map(convert)
-      .filter((n) => n.length === 7);
 
   const analyzeBanglaPrizeBonds = (numbers: string[]) => {
     const seen = new Set<string>();
@@ -167,8 +186,9 @@ export default function BondCard({
     if (stream) {
       stream.getTracks().forEach((track) => track.stop());
       setStream(null);
-      setOcrBuffer({});
     }
+    recentFramesRef.current = [];
+    scanningRef.current = false;
   };
   const switchCamera = async () => {
     if (!stream || switching) return;
@@ -183,100 +203,166 @@ export default function BondCard({
       stream?.getTracks().forEach((track) => track.stop());
     };
   }, [stream]);
-  const workerRef = useRef<Tesseract.Worker | null>(null);
 
   useEffect(() => {
-    Tesseract.createWorker("ben", 1, { logger: () => {} }).then(async (w) => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await w.setParameters({
-        tessedit_pageseg_mode: "11" as any,
+    let mounted = true;
+    preloadDigitModel()
+      .then(() => {
+        if (!mounted) return;
+        modelReadyRef.current = true;
+        setModelState("ready");
+      })
+      .catch((err) => {
+        console.error("Failed to load digit model", err);
+        if (!mounted) return;
+        setModelState("error");
+        setScanStatus("Recognition model failed to load");
       });
-      workerRef.current = w;
-    });
     return () => {
-      workerRef.current?.terminate();
+      mounted = false;
     };
   }, []);
 
-  const scanFrame = async () => {
-    if (scanning) return;
-    if (!videoRef.current || !videoRef.current.srcObject) return;
-    setScanning(true);
+  useEffect(() => {
+    previewOpenRef.current = isPreviewOpen;
+    previewNumbersRef.current = previewNumbers;
+    if (isPreviewOpen) {
+      recentFramesRef.current = [];
+    }
+  }, [isPreviewOpen, previewNumbers]);
 
-    const video = videoRef.current!;
-    const canvas = canvasRef.current!;
-    const ctx = canvas.getContext("2d");
+  const scanFrame = async () => {
+    if (scanningRef.current) return;
+    if (!videoRef.current || !videoRef.current.srcObject) return;
+    if (!videoRef.current.videoWidth || !videoRef.current.videoHeight) return;
+    if (previewOpenRef.current) return;
+    if (!modelReadyRef.current) {
+      setScanStatus(
+        modelState === "error"
+          ? "Recognition model failed to load"
+          : "Loading recognition model...",
+      );
+      return;
+    }
+
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
     if (!ctx) return;
 
-    const w = video.videoWidth;
-    const h = video.videoHeight;
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    const cropW = (vw * GUIDE_BOX.widthPct) / 100;
+    const cropH = (vh * GUIDE_BOX.heightPct) / 100;
+    const startX = (vw * GUIDE_BOX.leftPct) / 100;
+    const startY = (vh * GUIDE_BOX.topPct) / 100;
 
-    const cropW = w * 0.6;
-    const cropH = h * 0.3;
+    canvas.width = Math.max(1, Math.round(cropW));
+    canvas.height = Math.max(1, Math.round(cropH));
+    ctx.drawImage(
+      video,
+      startX,
+      startY,
+      cropW,
+      cropH,
+      0,
+      0,
+      canvas.width,
+      canvas.height,
+    );
 
-    const startX = (w - cropW) / 2;
-    const startY = (h - cropH) / 2;
+    scanningRef.current = true;
+    try {
+      const result = await recognizeBondFrame(canvas);
 
-    canvas.width = cropW;
-    canvas.height = cropH;
-    ctx.drawImage(video, startX, startY, cropW, cropH, 0, 0, cropW, cropH);
-
-    canvas.toBlob(async (blob) => {
-      if (!blob) {
-        setScanning(false);
+      if (result.status !== "ok" || !result.number) {
+        recentFramesRef.current = [];
+        setScanStatus(result.message);
         return;
       }
 
-      try {
-        if (!workerRef.current) return;
-        const result = await workerRef.current.recognize(canvas);
-        const numbers = extractNumbers(result.data.text);
+      const now = Date.now();
+      const recent = recentFramesRef.current.filter((f) => now - f.at < 4500);
+      const confidences = result.digits?.map((d) => d.confidence) ?? [];
+      const frame: ScannedFrame = {
+        number: result.number,
+        confidences,
+        at: now,
+      };
+      recent.push(frame);
+      const lastFrames = recent.slice(-5);
+      recentFramesRef.current = lastFrames;
 
-        setOcrBuffer((prev) => {
-          const updated = { ...prev };
+      const minConfidence = result.minConfidence ?? 0;
+      const isHighConfidence =
+        minConfidence >= HIGH_CONFIDENCE_THRESHOLD &&
+        confidences.length === 7;
+      const agreeing = lastFrames.filter(
+        (f) =>
+          f.number === result.number &&
+          f.confidences.length === 7 &&
+          Math.min(...f.confidences) >= HIGH_CONFIDENCE_THRESHOLD,
+      );
 
-          numbers.forEach((num) => {
-            updated[num] = (updated[num] || 0) + 1;
-          });
-
-          return updated;
-        });
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setScanning(false);
+      if (!isHighConfidence) {
+        setScanStatus("Unclear digit — hold steady or move closer");
+        return;
       }
-    }, "image/jpeg");
+
+      if (agreeing.length >= 3) {
+        const alreadyDetected = previewNumbersRef.current.some(
+          (p) => p.value === result.number,
+        );
+        if (!alreadyDetected && result.digits) {
+          const detected: DetectedNumber = {
+            value: result.number,
+            confidences: result.digits.map((d) => d.confidence),
+            digitCrops: result.digits.map((d) => d.cropDataUrl),
+            lineCrop: result.lineCropDataUrl,
+          };
+          setPreviewNumbers((prev) => [...prev, detected]);
+          previewNumbersRef.current = [...previewNumbersRef.current, detected];
+        }
+        setScanStatus(`Accepted ${result.number}`);
+        recentFramesRef.current = [];
+        setIsPreviewOpen(true);
+      } else {
+        setScanStatus(`Hold steady… ${Math.min(agreeing.length, 2)}/3`);
+      }
+    } catch (err) {
+      console.error("Frame scan error", err);
+      setScanStatus("Recognition error — try again");
+    } finally {
+      scanningRef.current = false;
+    }
   };
 
   // Continuous scanning
   useEffect(() => {
     if (!stream) return;
-    const interval = window.setInterval(scanFrame, 1000);
-    return () => clearInterval(interval);
-  }, [stream]);
-
-  useEffect(() => {
-    if (!stream) {
-      setScanning(false);
-    }
-  }, [stream]);
-
-  useEffect(() => {
-    const stableNumbers = Object.entries(ocrBuffer)
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      .filter(([_num, count]) => count >= 1)
-      .map(([num]) => num);
-
-    const newNumbers = stableNumbers
-      .filter((n) => !previewNumbers.some((p) => p.value === n))
-      .map((n) => ({ value: n }));
-
-    if (newNumbers.length > 0) {
-      setPreviewNumbers((prev) => [...prev, ...newNumbers]);
-      setIsPreviewOpen(true);
-    }
-  }, [ocrBuffer]);
+    recentFramesRef.current = [];
+    setScanStatus(
+      modelState === "ready"
+        ? "Align the 7-digit number inside the green box"
+        : modelState === "error"
+          ? "Recognition model failed to load"
+          : "Loading recognition model...",
+    );
+    let cancelled = false;
+    let timer: number | undefined;
+    const tick = async () => {
+      if (cancelled) return;
+      await scanFrame();
+      if (!cancelled) timer = window.setTimeout(tick, 600);
+    };
+    tick();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stream, modelState]);
 
   return (
     <div className="relative bg-white rounded-xl border-4 border-black/60 p-6 flex flex-col shadow-2xl mx-auto transition-all duration-300 hover:shadow-[0_20px_30px_rgba(0,0,0,0.3)] hover:-translate-y-2 hover:scale-[1.03] will-change-transform">
@@ -387,10 +473,10 @@ export default function BondCard({
               <div
                 className="absolute border-2 border-green-400 rounded"
                 style={{
-                  left: "20%",
-                  top: "45%",
-                  width: "60%",
-                  height: "30%",
+                  left: `${GUIDE_BOX.leftPct}%`,
+                  top: `${GUIDE_BOX.topPct}%`,
+                  width: `${GUIDE_BOX.widthPct}%`,
+                  height: `${GUIDE_BOX.heightPct}%`,
                   boxShadow: "0 0 0 9999px rgba(0,0,0,0.4)", // punches hole in overlay
                 }}
               >
@@ -406,6 +492,23 @@ export default function BondCard({
             </div>
           )}
         </div>
+        {stream && (
+          <p
+            className={`text-xs text-center font-medium ${
+              scanStatus.startsWith("Too dark") ||
+              scanStatus.startsWith("Too blurry") ||
+              scanStatus.startsWith("Recognition") ||
+              scanStatus.startsWith("Recognition model")
+                ? "text-red-600"
+                : scanStatus.startsWith("Accepted")
+                  ? "text-green-600"
+                  : "text-gray-600"
+            }`}
+            aria-live="polite"
+          >
+            {scanStatus}
+          </p>
+        )}
         <canvas ref={canvasRef} className="hidden" />
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2">
@@ -493,7 +596,11 @@ export default function BondCard({
           <DialogHeader>
             <DialogTitle>Detected Bonds</DialogTitle>
           </DialogHeader>
-          <div className="max-h-60 overflow-auto border p-3 text-sm space-y-2">
+          <div className="max-h-[60vh] overflow-auto border p-3 text-sm space-y-2">
+            <div className="text-xs text-muted-foreground mb-2">
+              Orange digits are low-confidence. Tap any digit to edit it before
+              saving.
+            </div>
             {/* Summary */}
             <div className="text-sm mb-3 space-y-1">
               {(() => {
@@ -515,7 +622,7 @@ export default function BondCard({
             </div>
 
             {/* Editable numbers */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {previewNumbers
                 .map((numObj, index) => ({ ...numObj, index }))
                 .reverse()
@@ -526,43 +633,111 @@ export default function BondCard({
 
                   const isInvalid = analysis.invalid.includes(value);
                   const isDuplicate = analysis.duplicates.has(value);
-                  const isSuspicious = /[19]/.test(value);
 
-                  const handleChange = (newVal: string) => {
+                  const handleDigitChange = (pos: number, raw: string) => {
+                    const cleaned = convert(raw).replace(/\D/g, "");
+                    const nextChar = cleaned.slice(-1) || " ";
+                    const chars = (value + "       ").slice(0, 7).split("");
+                    chars[pos] = nextChar;
+                    const newValue = chars.join("");
                     setPreviewNumbers((prev) =>
                       prev.map((p, idx) =>
-                        idx === numObj.index ? { value: newVal } : p,
+                        idx === numObj.index
+                          ? {
+                              ...p,
+                              value: newValue,
+                              confidences: p.confidences?.map((c, ci) =>
+                                ci === pos ? 1 : c,
+                              ),
+                            }
+                          : p,
                       ),
                     );
                   };
 
                   const handleRemove = () => {
-                    setPreviewNumbers(
-                      (
-                        prev, // eslint-disable-next-line @typescript-eslint/no-unused-vars
-                      ) => prev.filter((_, idx) => idx !== numObj.index),
+                    setPreviewNumbers((prev) =>
+                      prev.filter((_, idx) => idx !== numObj.index),
                     );
                   };
 
                   return (
-                    <div key={i} className="flex items-center gap-2">
-                      <Input
-                        value={value}
-                        onChange={(e) => handleChange(e.target.value)}
-                        className={`px-2 py-1 rounded border flex-1
-              ${isInvalid ? "bg-red-100 text-red-700 border-red-300" : ""}
-              ${isDuplicate ? "bg-yellow-100 text-yellow-700 border-yellow-300" : ""}
-              ${isSuspicious && !isInvalid && !isDuplicate ? "bg-orange-100 text-orange-700 border-orange-300" : ""}
-              ${!isInvalid && !isDuplicate && !isSuspicious ? "bg-green-50 text-green-700 border-green-200" : ""}
-            `}
-                      />
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        onClick={handleRemove}
-                      >
-                        x
-                      </Button>
+                    <div
+                      key={numObj.index}
+                      className={`rounded-lg border p-2 space-y-2 ${
+                        isInvalid
+                          ? "border-red-300 bg-red-50"
+                          : isDuplicate
+                            ? "border-yellow-300 bg-yellow-50"
+                            : "border-gray-200 bg-white"
+                      }`}
+                    >
+                      <div className="flex items-start gap-2">
+                        <div
+                          className="h-16 flex-1 rounded border border-gray-200 bg-contain bg-center bg-no-repeat"
+                          style={
+                            numObj.lineCrop
+                              ? { backgroundImage: `url(${numObj.lineCrop})` }
+                              : undefined
+                          }
+                        />
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          onClick={handleRemove}
+                          aria-label="Remove detected bond"
+                        >
+                          x
+                        </Button>
+                      </div>
+
+                      <div className="grid grid-cols-7 gap-1">
+                        {Array.from({ length: 7 }).map((_, pos) => {
+                          const ch = (value + "       ").slice(0, 7)[pos];
+                          const char = ch === " " ? "" : ch;
+                          const conf = numObj.confidences?.[pos];
+                          const doubtful =
+                            conf !== undefined && conf < DOUBTFUL_THRESHOLD;
+                          const crop = numObj.digitCrops?.[pos];
+                          return (
+                            <div
+                              key={pos}
+                              className="flex flex-col items-center gap-1"
+                            >
+                              {crop && (
+                                <div
+                                  className={`h-9 w-7 rounded border-2 bg-contain bg-center bg-no-repeat ${
+                                    doubtful
+                                      ? "border-orange-500 bg-orange-50"
+                                      : "border-gray-200 bg-gray-50"
+                                  }`}
+                                  style={{ backgroundImage: `url(${crop})` }}
+                                />
+                              )}
+                              <Input
+                                value={char}
+                                inputMode="numeric"
+                                maxLength={1}
+                                onFocus={(e) => e.target.select()}
+                                onChange={(e) =>
+                                  handleDigitChange(pos, e.target.value)
+                                }
+                                aria-label={`Digit ${pos + 1}`}
+                                className={`h-9 w-full px-0 text-center text-base font-semibold ${
+                                  doubtful
+                                    ? "border-orange-500 bg-orange-100 text-orange-900"
+                                    : "border-gray-300 bg-white text-gray-900"
+                                }`}
+                              />
+                              {doubtful && conf !== undefined && (
+                                <span className="text-[9px] leading-none text-orange-600">
+                                  {Math.round(conf * 100)}%
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   );
                 })}

@@ -1,0 +1,1241 @@
+{
+  "real_digit_counts": {
+    "0": 119,
+    "1": 29,
+    "2": 91,
+    "3": 11,
+    "4": 89,
+    "5": 18,
+    "6": 20,
+    "7": 60,
+    "8": 68,
+    "9": 76
+  },
+  "fold_summaries": [
+    {
+      "fold": 0,
+      "photos": 17,
+      "clean_7_correct": 17
+    },
+    {
+      "fold": 1,
+      "photos": 16,
+      "clean_7_correct": 16
+    },
+    {
+      "fold": 2,
+      "photos": 17,
+      "clean_7_correct": 17
+    },
+    {
+      "fold": 3,
+      "photos": 16,
+      "clean_7_correct": 16
+    },
+    {
+      "fold": 4,
+      "photos": 17,
+      "clean_7_correct": 17
+    }
+  ],
+  "clean_7": [
+    83,
+    83
+  ],
+  "lowlight_7": [
+    69,
+    83
+  ],
+  "dark_7": [
+    19,
+    19
+  ],
+  "clean_digit": [
+    [
+      119,
+      119
+    ],
+    [
+      29,
+      29
+    ],
+    [
+      91,
+      91
+    ],
+    [
+      11,
+      11
+    ],
+    [
+      89,
+      89
+    ],
+    [
+      18,
+      18
+    ],
+    [
+      20,
+      20
+    ],
+    [
+      60,
+      60
+    ],
+    [
+      68,
+      68
+    ],
+    [
+      76,
+      76
+    ]
+  ],
+  "lowlight_digit": [
+    [
+      114,
+      119
+    ],
+    [
+      29,
+      29
+    ],
+    [
+      91,
+      91
+    ],
+    [
+      11,
+      11
+    ],
+    [
+      82,
+      89
+    ],
+    [
+      18,
+      18
+    ],
+    [
+      19,
+      20
+    ],
+    [
+      59,
+      60
+    ],
+    [
+      68,
+      68
+    ],
+    [
+      76,
+      76
+    ]
+  ],
+  "dark_digit": [
+    [
+      26,
+      26
+    ],
+    [
+      5,
+      5
+    ],
+    [
+      18,
+      18
+    ],
+    [
+      5,
+      5
+    ],
+    [
+      24,
+      24
+    ],
+    [
+      2,
+      2
+    ],
+    [
+      2,
+      2
+    ],
+    [
+      15,
+      15
+    ],
+    [
+      7,
+      7
+    ],
+    [
+      29,
+      29
+    ]
+  ],
+  "clean_confusion": [
+    [
+      119,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      29,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      91,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      11,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      89,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      18,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      20,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      60,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      68,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      76
+    ]
+  ],
+  "lowlight_confusion": [
+    [
+      114,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      5
+    ],
+    [
+      0,
+      29,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      91,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      11,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      1,
+      0,
+      82,
+      0,
+      0,
+      0,
+      0,
+      6
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      18,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      19,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      59,
+      0,
+      1
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      68,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      76
+    ]
+  ],
+  "mistakes_19": [
+    {
+      "kind": "lowlight",
+      "fold": 1,
+      "filename": "data (12).jpeg",
+      "pos": 2,
+      "true": 4,
+      "pred": 9,
+      "conf": 0.23562298715114594,
+      "raw_path": "ml/digit_raw\\data (12)_p2.png",
+      "crop": "ml/eval_mistakes\\000_lowlight_f1_data_12_p2_true4_pred9_conf0.24.png"
+    },
+    {
+      "kind": "lowlight",
+      "fold": 1,
+      "filename": "data (32).jpeg",
+      "pos": 2,
+      "true": 0,
+      "pred": 9,
+      "conf": 0.39606228470802307,
+      "raw_path": "ml/digit_raw\\data (32)_p2.png",
+      "crop": "ml/eval_mistakes\\001_lowlight_f1_data_32_p2_true0_pred9_conf0.40.png"
+    },
+    {
+      "kind": "lowlight",
+      "fold": 2,
+      "filename": "data (16).jpeg",
+      "pos": 2,
+      "true": 4,
+      "pred": 9,
+      "conf": 0.5580140352249146,
+      "raw_path": "ml/digit_raw\\data (16)_p2.png",
+      "crop": "ml/eval_mistakes\\002_lowlight_f2_data_16_p2_true4_pred9_conf0.56.png"
+    },
+    {
+      "kind": "lowlight",
+      "fold": 2,
+      "filename": "data (31).jpeg",
+      "pos": 2,
+      "true": 0,
+      "pred": 9,
+      "conf": 0.42609426379203796,
+      "raw_path": "ml/digit_raw\\data (31)_p2.png",
+      "crop": "ml/eval_mistakes\\003_lowlight_f2_data_31_p2_true0_pred9_conf0.43.png"
+    },
+    {
+      "kind": "lowlight",
+      "fold": 2,
+      "filename": "data (4).jpeg",
+      "pos": 2,
+      "true": 4,
+      "pred": 9,
+      "conf": 0.5650482177734375,
+      "raw_path": "ml/digit_raw\\data (4)_p2.png",
+      "crop": "ml/eval_mistakes\\004_lowlight_f2_data_4_p2_true4_pred9_conf0.57.png"
+    },
+    {
+      "kind": "lowlight",
+      "fold": 2,
+      "filename": "data (81).jpeg",
+      "pos": 2,
+      "true": 4,
+      "pred": 9,
+      "conf": 0.6008574366569519,
+      "raw_path": "ml/digit_raw\\data (81)_p2.png",
+      "crop": "ml/eval_mistakes\\005_lowlight_f2_data_81_p2_true4_pred9_conf0.60.png"
+    },
+    {
+      "kind": "lowlight",
+      "fold": 3,
+      "filename": "data (14).jpeg",
+      "pos": 6,
+      "true": 6,
+      "pred": 1,
+      "conf": 0.33380770683288574,
+      "raw_path": "ml/digit_raw\\data (14)_p6.png",
+      "crop": "ml/eval_mistakes\\006_lowlight_f3_data_14_p6_true6_pred1_conf0.33.png"
+    },
+    {
+      "kind": "lowlight",
+      "fold": 3,
+      "filename": "data (15).jpeg",
+      "pos": 2,
+      "true": 4,
+      "pred": 9,
+      "conf": 0.8448482155799866,
+      "raw_path": "ml/digit_raw\\data (15)_p2.png",
+      "crop": "ml/eval_mistakes\\007_lowlight_f3_data_15_p2_true4_pred9_conf0.84.png"
+    },
+    {
+      "kind": "lowlight",
+      "fold": 3,
+      "filename": "data (2).jpeg",
+      "pos": 2,
+      "true": 4,
+      "pred": 9,
+      "conf": 0.8476046323776245,
+      "raw_path": "ml/digit_raw\\data (2)_p2.png",
+      "crop": "ml/eval_mistakes\\008_lowlight_f3_data_2_p2_true4_pred9_conf0.85.png"
+    },
+    {
+      "kind": "lowlight",
+      "fold": 3,
+      "filename": "data (29).jpeg",
+      "pos": 2,
+      "true": 0,
+      "pred": 9,
+      "conf": 0.48704755306243896,
+      "raw_path": "ml/digit_raw\\data (29)_p2.png",
+      "crop": "ml/eval_mistakes\\009_lowlight_f3_data_29_p2_true0_pred9_conf0.49.png"
+    },
+    {
+      "kind": "lowlight",
+      "fold": 3,
+      "filename": "data (33).jpeg",
+      "pos": 2,
+      "true": 0,
+      "pred": 9,
+      "conf": 0.49883875250816345,
+      "raw_path": "ml/digit_raw\\data (33)_p2.png",
+      "crop": "ml/eval_mistakes\\010_lowlight_f3_data_33_p2_true0_pred9_conf0.50.png"
+    },
+    {
+      "kind": "lowlight",
+      "fold": 3,
+      "filename": "data (38).jpeg",
+      "pos": 2,
+      "true": 0,
+      "pred": 9,
+      "conf": 0.5459393858909607,
+      "raw_path": "ml/digit_raw\\data (38)_p2.png",
+      "crop": "ml/eval_mistakes\\011_lowlight_f3_data_38_p2_true0_pred9_conf0.55.png"
+    },
+    {
+      "kind": "lowlight",
+      "fold": 4,
+      "filename": "data (65).jpeg",
+      "pos": 2,
+      "true": 7,
+      "pred": 9,
+      "conf": 0.5288493037223816,
+      "raw_path": "ml/digit_raw\\data (65)_p2.png",
+      "crop": "ml/eval_mistakes\\012_lowlight_f4_data_65_p2_true7_pred9_conf0.53.png"
+    }
+  ],
+  "clean_7_mistakes": [],
+  "all_clean_digit_mistakes": [],
+  "photo_predictions": [
+    {
+      "fold": 0,
+      "filename": "data (10).jpeg",
+      "true": "0248869",
+      "clean_pred": "0248869",
+      "lowlight_pred": "0248869",
+      "brightness": 129.57119750976562
+    },
+    {
+      "fold": 0,
+      "filename": "data (11).jpeg",
+      "true": "0248884",
+      "clean_pred": "0248884",
+      "lowlight_pred": "0248884",
+      "brightness": 127.192138671875
+    },
+    {
+      "fold": 0,
+      "filename": "data (20).jpeg",
+      "true": "0497221",
+      "clean_pred": "0497221",
+      "lowlight_pred": "0497221",
+      "brightness": 83.7590560913086
+    },
+    {
+      "fold": 0,
+      "filename": "data (22).jpeg",
+      "true": "0497235",
+      "clean_pred": "0497235",
+      "lowlight_pred": "0497235",
+      "brightness": 81.03273010253906
+    },
+    {
+      "fold": 0,
+      "filename": "data (28).jpeg",
+      "true": "0497258",
+      "clean_pred": "0497258",
+      "lowlight_pred": "0497258",
+      "brightness": 81.10227966308594
+    },
+    {
+      "fold": 0,
+      "filename": "data (3).jpeg",
+      "true": "0248835",
+      "clean_pred": "0248835",
+      "lowlight_pred": "0248835",
+      "brightness": 124.97288513183594
+    },
+    {
+      "fold": 0,
+      "filename": "data (35).jpeg",
+      "true": "0497290",
+      "clean_pred": "0497290",
+      "lowlight_pred": "0497290",
+      "brightness": 87.55927276611328
+    },
+    {
+      "fold": 0,
+      "filename": "data (41).jpeg",
+      "true": "0497224",
+      "clean_pred": "0497224",
+      "lowlight_pred": "0497224",
+      "brightness": 114.54135131835938
+    },
+    {
+      "fold": 0,
+      "filename": "data (43).jpeg",
+      "true": "0497221",
+      "clean_pred": "0497221",
+      "lowlight_pred": "0497221",
+      "brightness": 112.93292236328125
+    },
+    {
+      "fold": 0,
+      "filename": "data (49).jpeg",
+      "true": "0497218",
+      "clean_pred": "0497218",
+      "lowlight_pred": "0497218",
+      "brightness": 101.72416687011719
+    },
+    {
+      "fold": 0,
+      "filename": "data (52).jpeg",
+      "true": "0497203",
+      "clean_pred": "0497203",
+      "lowlight_pred": "0497203",
+      "brightness": 127.74371337890625
+    },
+    {
+      "fold": 0,
+      "filename": "data (58).jpeg",
+      "true": "0497208",
+      "clean_pred": "0497208",
+      "lowlight_pred": "0497208",
+      "brightness": 136.1697235107422
+    },
+    {
+      "fold": 0,
+      "filename": "data (6).jpeg",
+      "true": "0248859",
+      "clean_pred": "0248859",
+      "lowlight_pred": "0248859",
+      "brightness": 130.66326904296875
+    },
+    {
+      "fold": 0,
+      "filename": "data (64).jpeg",
+      "true": "0497213",
+      "clean_pred": "0497213",
+      "lowlight_pred": "0497213",
+      "brightness": 116.3706283569336
+    },
+    {
+      "fold": 0,
+      "filename": "data (69).jpeg",
+      "true": "0664700",
+      "clean_pred": "0664700",
+      "lowlight_pred": "0664700",
+      "brightness": 136.45870971679688
+    },
+    {
+      "fold": 0,
+      "filename": "data (73).jpeg",
+      "true": "0590705",
+      "clean_pred": "0590705",
+      "lowlight_pred": "0590705",
+      "brightness": 132.71385192871094
+    },
+    {
+      "fold": 0,
+      "filename": "data (80).jpeg",
+      "true": "0248818",
+      "clean_pred": "0248818",
+      "lowlight_pred": "0248818",
+      "brightness": 127.29349517822266
+    },
+    {
+      "fold": 1,
+      "filename": "data (12).jpeg",
+      "true": "0248881",
+      "clean_pred": "0248881",
+      "lowlight_pred": "0298881",
+      "brightness": 128.03915405273438
+    },
+    {
+      "fold": 1,
+      "filename": "data (21).jpeg",
+      "true": "0497228",
+      "clean_pred": "0497228",
+      "lowlight_pred": "0497228",
+      "brightness": 89.4388198852539
+    },
+    {
+      "fold": 1,
+      "filename": "data (25).jpeg",
+      "true": "0497248",
+      "clean_pred": "0497248",
+      "lowlight_pred": "0497248",
+      "brightness": 78.89104461669922
+    },
+    {
+      "fold": 1,
+      "filename": "data (32).jpeg",
+      "true": "0904917",
+      "clean_pred": "0904917",
+      "lowlight_pred": "0994917",
+      "brightness": 85.19239044189453
+    },
+    {
+      "fold": 1,
+      "filename": "data (37).jpeg",
+      "true": "0497228",
+      "clean_pred": "0497228",
+      "lowlight_pred": "0497228",
+      "brightness": 116.91990661621094
+    },
+    {
+      "fold": 1,
+      "filename": "data (40).jpeg",
+      "true": "0497227",
+      "clean_pred": "0497227",
+      "lowlight_pred": "0497227",
+      "brightness": 121.47120666503906
+    },
+    {
+      "fold": 1,
+      "filename": "data (47).jpeg",
+      "true": "0497220",
+      "clean_pred": "0497220",
+      "lowlight_pred": "0497220",
+      "brightness": 114.8267593383789
+    },
+    {
+      "fold": 1,
+      "filename": "data (56).jpeg",
+      "true": "0497216",
+      "clean_pred": "0497216",
+      "lowlight_pred": "0497216",
+      "brightness": 119.80972290039062
+    },
+    {
+      "fold": 1,
+      "filename": "data (60).jpeg",
+      "true": "0497204",
+      "clean_pred": "0497204",
+      "lowlight_pred": "0497204",
+      "brightness": 133.6273956298828
+    },
+    {
+      "fold": 1,
+      "filename": "data (61).jpeg",
+      "true": "0497209",
+      "clean_pred": "0497209",
+      "lowlight_pred": "0497209",
+      "brightness": 118.49384307861328
+    },
+    {
+      "fold": 1,
+      "filename": "data (67).jpeg",
+      "true": "0497201",
+      "clean_pred": "0497201",
+      "lowlight_pred": "0497201",
+      "brightness": 131.76858520507812
+    },
+    {
+      "fold": 1,
+      "filename": "data (7).jpeg",
+      "true": "0248868",
+      "clean_pred": "0248868",
+      "lowlight_pred": "0248868",
+      "brightness": 129.84397888183594
+    },
+    {
+      "fold": 1,
+      "filename": "data (70).jpeg",
+      "true": "0590701",
+      "clean_pred": "0590701",
+      "lowlight_pred": "0590701",
+      "brightness": 132.25830078125
+    },
+    {
+      "fold": 1,
+      "filename": "data (75).jpeg",
+      "true": "0590706",
+      "clean_pred": "0590706",
+      "lowlight_pred": "0590706",
+      "brightness": 130.09877014160156
+    },
+    {
+      "fold": 1,
+      "filename": "data (78).jpeg",
+      "true": "0248821",
+      "clean_pred": "0248821",
+      "lowlight_pred": "0248821",
+      "brightness": 113.01068115234375
+    },
+    {
+      "fold": 1,
+      "filename": "data (83).jpeg",
+      "true": "0248851",
+      "clean_pred": "0248851",
+      "lowlight_pred": "0248851",
+      "brightness": 129.51722717285156
+    },
+    {
+      "fold": 2,
+      "filename": "data (13).jpeg",
+      "true": "0248874",
+      "clean_pred": "0248874",
+      "lowlight_pred": "0248874",
+      "brightness": 127.3582992553711
+    },
+    {
+      "fold": 2,
+      "filename": "data (16).jpeg",
+      "true": "0248890",
+      "clean_pred": "0248890",
+      "lowlight_pred": "0298890",
+      "brightness": 121.86297607421875
+    },
+    {
+      "fold": 2,
+      "filename": "data (19).jpeg",
+      "true": "0497229",
+      "clean_pred": "0497229",
+      "lowlight_pred": "0497229",
+      "brightness": 85.44224548339844
+    },
+    {
+      "fold": 2,
+      "filename": "data (23).jpeg",
+      "true": "0497247",
+      "clean_pred": "0497247",
+      "lowlight_pred": "0497247",
+      "brightness": 78.99739837646484
+    },
+    {
+      "fold": 2,
+      "filename": "data (27).jpeg",
+      "true": "0497288",
+      "clean_pred": "0497288",
+      "lowlight_pred": "0497288",
+      "brightness": 90.95157623291016
+    },
+    {
+      "fold": 2,
+      "filename": "data (31).jpeg",
+      "true": "0904918",
+      "clean_pred": "0904918",
+      "lowlight_pred": "0994918",
+      "brightness": 83.59013366699219
+    },
+    {
+      "fold": 2,
+      "filename": "data (36).jpeg",
+      "true": "0497229",
+      "clean_pred": "0497229",
+      "lowlight_pred": "0497229",
+      "brightness": 115.1002197265625
+    },
+    {
+      "fold": 2,
+      "filename": "data (39).jpeg",
+      "true": "0497226",
+      "clean_pred": "0497226",
+      "lowlight_pred": "0497226",
+      "brightness": 114.58768463134766
+    },
+    {
+      "fold": 2,
+      "filename": "data (4).jpeg",
+      "true": "0248863",
+      "clean_pred": "0248863",
+      "lowlight_pred": "0298863",
+      "brightness": 130.66680908203125
+    },
+    {
+      "fold": 2,
+      "filename": "data (46).jpeg",
+      "true": "0497223",
+      "clean_pred": "0497223",
+      "lowlight_pred": "0497223",
+      "brightness": 112.81510162353516
+    },
+    {
+      "fold": 2,
+      "filename": "data (51).jpeg",
+      "true": "0497210",
+      "clean_pred": "0497210",
+      "lowlight_pred": "0497210",
+      "brightness": 123.66358947753906
+    },
+    {
+      "fold": 2,
+      "filename": "data (62).jpeg",
+      "true": "0497205",
+      "clean_pred": "0497205",
+      "lowlight_pred": "0497205",
+      "brightness": 132.54345703125
+    },
+    {
+      "fold": 2,
+      "filename": "data (63).jpeg",
+      "true": "0497217",
+      "clean_pred": "0497217",
+      "lowlight_pred": "0497217",
+      "brightness": 123.04644775390625
+    },
+    {
+      "fold": 2,
+      "filename": "data (66).jpeg",
+      "true": "0664699",
+      "clean_pred": "0664699",
+      "lowlight_pred": "0664699",
+      "brightness": 134.43955993652344
+    },
+    {
+      "fold": 2,
+      "filename": "data (68).jpeg",
+      "true": "0590703",
+      "clean_pred": "0590703",
+      "lowlight_pred": "0590703",
+      "brightness": 129.65928649902344
+    },
+    {
+      "fold": 2,
+      "filename": "data (81).jpeg",
+      "true": "0248811",
+      "clean_pred": "0248811",
+      "lowlight_pred": "0298811",
+      "brightness": 122.44108581542969
+    },
+    {
+      "fold": 2,
+      "filename": "data (82).jpeg",
+      "true": "0248828",
+      "clean_pred": "0248828",
+      "lowlight_pred": "0248828",
+      "brightness": 125.38151550292969
+    },
+    {
+      "fold": 3,
+      "filename": "data (14).jpeg",
+      "true": "0248886",
+      "clean_pred": "0248886",
+      "lowlight_pred": "0248881",
+      "brightness": 127.63304138183594
+    },
+    {
+      "fold": 3,
+      "filename": "data (15).jpeg",
+      "true": "0248877",
+      "clean_pred": "0248877",
+      "lowlight_pred": "0298877",
+      "brightness": 128.4967498779297
+    },
+    {
+      "fold": 3,
+      "filename": "data (2).jpeg",
+      "true": "0248841",
+      "clean_pred": "0248841",
+      "lowlight_pred": "0298841",
+      "brightness": 124.8902816772461
+    },
+    {
+      "fold": 3,
+      "filename": "data (24).jpeg",
+      "true": "0497239",
+      "clean_pred": "0497239",
+      "lowlight_pred": "0497239",
+      "brightness": 78.482177734375
+    },
+    {
+      "fold": 3,
+      "filename": "data (26).jpeg",
+      "true": "0497286",
+      "clean_pred": "0497286",
+      "lowlight_pred": "0497286",
+      "brightness": 81.42900848388672
+    },
+    {
+      "fold": 3,
+      "filename": "data (29).jpeg",
+      "true": "0904916",
+      "clean_pred": "0904916",
+      "lowlight_pred": "0994916",
+      "brightness": 82.8969497680664
+    },
+    {
+      "fold": 3,
+      "filename": "data (33).jpeg",
+      "true": "0904924",
+      "clean_pred": "0904924",
+      "lowlight_pred": "0994924",
+      "brightness": 85.38236999511719
+    },
+    {
+      "fold": 3,
+      "filename": "data (38).jpeg",
+      "true": "0904924",
+      "clean_pred": "0904924",
+      "lowlight_pred": "0994924",
+      "brightness": 84.19578552246094
+    },
+    {
+      "fold": 3,
+      "filename": "data (44).jpeg",
+      "true": "0497225",
+      "clean_pred": "0497225",
+      "lowlight_pred": "0497225",
+      "brightness": 119.16343688964844
+    },
+    {
+      "fold": 3,
+      "filename": "data (45).jpeg",
+      "true": "0497219",
+      "clean_pred": "0497219",
+      "lowlight_pred": "0497219",
+      "brightness": 120.27322387695312
+    },
+    {
+      "fold": 3,
+      "filename": "data (5).jpeg",
+      "true": "0248865",
+      "clean_pred": "0248865",
+      "lowlight_pred": "0248865",
+      "brightness": 130.673583984375
+    },
+    {
+      "fold": 3,
+      "filename": "data (50).jpeg",
+      "true": "0497206",
+      "clean_pred": "0497206",
+      "lowlight_pred": "0497206",
+      "brightness": 135.95616149902344
+    },
+    {
+      "fold": 3,
+      "filename": "data (57).jpeg",
+      "true": "0497215",
+      "clean_pred": "0497215",
+      "lowlight_pred": "0497215",
+      "brightness": 115.85413360595703
+    },
+    {
+      "fold": 3,
+      "filename": "data (59).jpeg",
+      "true": "0497212",
+      "clean_pred": "0497212",
+      "lowlight_pred": "0497212",
+      "brightness": 115.9781494140625
+    },
+    {
+      "fold": 3,
+      "filename": "data (71).jpeg",
+      "true": "0590702",
+      "clean_pred": "0590702",
+      "lowlight_pred": "0590702",
+      "brightness": 131.05027770996094
+    },
+    {
+      "fold": 3,
+      "filename": "data (79).jpeg",
+      "true": "0248812",
+      "clean_pred": "0248812",
+      "lowlight_pred": "0248812",
+      "brightness": 126.681640625
+    },
+    {
+      "fold": 4,
+      "filename": "data (1).jpeg",
+      "true": "0248824",
+      "clean_pred": "0248824",
+      "lowlight_pred": "0248824",
+      "brightness": 126.98063659667969
+    },
+    {
+      "fold": 4,
+      "filename": "data (17).jpeg",
+      "true": "0248889",
+      "clean_pred": "0248889",
+      "lowlight_pred": "0248889",
+      "brightness": 123.38561248779297
+    },
+    {
+      "fold": 4,
+      "filename": "data (18).jpeg",
+      "true": "0497231",
+      "clean_pred": "0497231",
+      "lowlight_pred": "0497231",
+      "brightness": 84.65113067626953
+    },
+    {
+      "fold": 4,
+      "filename": "data (30).jpeg",
+      "true": "0497249",
+      "clean_pred": "0497249",
+      "lowlight_pred": "0497249",
+      "brightness": 81.28433227539062
+    },
+    {
+      "fold": 4,
+      "filename": "data (34).jpeg",
+      "true": "0904933",
+      "clean_pred": "0904933",
+      "lowlight_pred": "0904933",
+      "brightness": 87.7712631225586
+    },
+    {
+      "fold": 4,
+      "filename": "data (42).jpeg",
+      "true": "0497222",
+      "clean_pred": "0497222",
+      "lowlight_pred": "0497222",
+      "brightness": 112.27803039550781
+    },
+    {
+      "fold": 4,
+      "filename": "data (48).jpeg",
+      "true": "0497214",
+      "clean_pred": "0497214",
+      "lowlight_pred": "0497214",
+      "brightness": 113.89002227783203
+    },
+    {
+      "fold": 4,
+      "filename": "data (53).jpeg",
+      "true": "0497207",
+      "clean_pred": "0497207",
+      "lowlight_pred": "0497207",
+      "brightness": 136.12704467773438
+    },
+    {
+      "fold": 4,
+      "filename": "data (54).jpeg",
+      "true": "0497202",
+      "clean_pred": "0497202",
+      "lowlight_pred": "0497202",
+      "brightness": 129.39869689941406
+    },
+    {
+      "fold": 4,
+      "filename": "data (55).jpeg",
+      "true": "0497211",
+      "clean_pred": "0497211",
+      "lowlight_pred": "0497211",
+      "brightness": 121.33765411376953
+    },
+    {
+      "fold": 4,
+      "filename": "data (65).jpeg",
+      "true": "0571901",
+      "clean_pred": "0571901",
+      "lowlight_pred": "0591901",
+      "brightness": 127.87158203125
+    },
+    {
+      "fold": 4,
+      "filename": "data (72).jpeg",
+      "true": "0664698",
+      "clean_pred": "0664698",
+      "lowlight_pred": "0664698",
+      "brightness": 133.5859375
+    },
+    {
+      "fold": 4,
+      "filename": "data (74).jpeg",
+      "true": "0590704",
+      "clean_pred": "0590704",
+      "lowlight_pred": "0590704",
+      "brightness": 133.92080688476562
+    },
+    {
+      "fold": 4,
+      "filename": "data (76).jpeg",
+      "true": "0248807",
+      "clean_pred": "0248807",
+      "lowlight_pred": "0248807",
+      "brightness": 174.44776916503906
+    },
+    {
+      "fold": 4,
+      "filename": "data (77).jpeg",
+      "true": "0248809",
+      "clean_pred": "0248809",
+      "lowlight_pred": "0248809",
+      "brightness": 124.2900161743164
+    },
+    {
+      "fold": 4,
+      "filename": "data (8).jpeg",
+      "true": "0248856",
+      "clean_pred": "0248856",
+      "lowlight_pred": "0248856",
+      "brightness": 130.3166046142578
+    },
+    {
+      "fold": 4,
+      "filename": "data (9).jpeg",
+      "true": "0248872",
+      "clean_pred": "0248872",
+      "lowlight_pred": "0228872",
+      "brightness": 128.52928161621094
+    }
+  ],
+  "confidence_stats": {
+    "correct_mean": 0.9705400160175592,
+    "correct_p05": 0.9422138333320618,
+    "wrong_mean": 0.0
+  }
+}
