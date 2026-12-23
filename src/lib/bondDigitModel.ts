@@ -77,6 +77,16 @@ export async function preloadDigitModel(): Promise<void> {
   await getModel();
 }
 
+function imageDataToGray(imageData: Uint8ClampedArray, count: number): Uint8Array {
+  const gray = new Uint8Array(count);
+  for (let i = 0, p = 0; i < count; i++, p += 4) {
+    gray[i] = Math.round(
+      0.299 * imageData[p] + 0.587 * imageData[p + 1] + 0.114 * imageData[p + 2],
+    );
+  }
+  return gray;
+}
+
 function makeGrayFromCanvas(source: HTMLCanvasElement): GrayImage {
   const workW = WORK_WIDTH;
   const workH = Math.max(
@@ -94,13 +104,22 @@ function makeGrayFromCanvas(source: HTMLCanvasElement): GrayImage {
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(source, 0, 0, workW, workH);
   const imageData = ctx.getImageData(0, 0, workW, workH).data;
-  const gray = new Uint8Array(workW * workH);
-  for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
-    gray[i] = Math.round(
-      0.299 * imageData[p] + 0.587 * imageData[p + 1] + 0.114 * imageData[p + 2],
-    );
-  }
-  return { data: gray, width: workW, height: workH };
+  return {
+    data: imageDataToGray(imageData, workW * workH),
+    width: workW,
+    height: workH,
+  };
+}
+
+function makeFullResGray(source: HTMLCanvasElement): GrayImage {
+  const ctx = source.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return { data: new Uint8Array(0), width: 0, height: 0 };
+  const imageData = ctx.getImageData(0, 0, source.width, source.height).data;
+  return {
+    data: imageDataToGray(imageData, source.width * source.height),
+    width: source.width,
+    height: source.height,
+  };
 }
 
 function blur3(src: Uint8Array, w: number, h: number): Float32Array {
@@ -187,7 +206,13 @@ function boxBlurDifference(gray: Uint8Array, w: number, h: number): Uint8Array {
   return diff;
 }
 
-function connectedGlyphBoxes(diff: Uint8Array, w: number, h: number, t: number): Box[] {
+function connectedGlyphBoxes(
+  diff: Uint8Array,
+  w: number,
+  h: number,
+  t: number,
+  relaxed: boolean,
+): Box[] {
   const visited = new Uint8Array(w * h);
   const stack = new Int32Array(w * h);
   const boxes: Box[] = [];
@@ -231,7 +256,11 @@ function connectedGlyphBoxes(diff: Uint8Array, w: number, h: number, t: number):
 
     const cw = maxX - minX + 1;
     const ch = maxY - minY + 1;
-    if (ch >= 8 && area >= 25 && cw >= 4 && cw <= 60 && ch <= 90) {
+    if (relaxed) {
+      if (ch >= 4 && area >= 8 && cw >= 2 && cw <= 60 && ch <= 90) {
+        boxes.push({ x0: minX, y0: minY, x1: maxX + 1, y1: maxY + 1, area });
+      }
+    } else if (ch >= 8 && area >= 25 && cw >= 4 && cw <= 60 && ch <= 90) {
       boxes.push({ x0: minX, y0: minY, x1: maxX + 1, y1: maxY + 1, area });
     }
   }
@@ -331,36 +360,49 @@ function median(values: number[]): number {
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-function segmentDigits(gray: Uint8Array, w: number, h: number): Box[] | null {
+function segmentDigits(
+  gray: Uint8Array,
+  w: number,
+  h: number,
+  relaxed = false,
+): Box[] | null {
   const diff = boxBlurDifference(gray, w, h);
   let best: { score: number; boxes: Box[] } | null = null;
+  const thresholds = relaxed ? [15, 20, 30, 40, 50] : [15, 30, 40, 50];
 
-  for (const t of [15, 20, 30, 40, 50]) {
-    const raw = connectedGlyphBoxes(diff, w, h, t);
+  for (const t of thresholds) {
+    const raw = connectedGlyphBoxes(diff, w, h, t, relaxed);
     const merged = mergeBoxes(raw).filter(
       (b) =>
-        b.y1 - b.y0 >= 10 &&
-        b.x1 - b.x0 >= 5 &&
+        b.y1 - b.y0 >= (relaxed ? 4 : 10) &&
+        b.x1 - b.x0 >= (relaxed ? 2 : 5) &&
         b.x1 - b.x0 <= 55 &&
         b.y1 - b.y0 <= 90,
     );
     for (const group of lineGroups(merged)) {
-      if (group.length < 7) continue;
+      if (group.length < 7 || (relaxed && group.length > 14)) continue;
       const window = group.slice(-7);
       const hs = window.map((b) => b.y1 - b.y0);
       const ws = window.map((b) => b.x1 - b.x0);
       const medH = median(hs);
-      if (medH < 14 || medH > 75) continue;
-      const minH = Math.min(...hs);
-      const maxH = Math.max(...hs);
-      if (minH < 0.55 * medH || maxH > 1.65 * medH) continue;
-      if (Math.min(...ws) < 7 || Math.max(...ws) > 45) continue;
+      if (relaxed) {
+        if (medH < 5 || medH > 75) continue;
+        if (Math.min(...hs) < 0.45 * medH || Math.max(...hs) > 1.8 * medH) continue;
+        if (Math.min(...ws) < 2 || Math.max(...ws) > 45) continue;
+      } else {
+        if (medH < 14 || medH > 75) continue;
+        const minH = Math.min(...hs);
+        const maxH = Math.max(...hs);
+        if (minH < 0.55 * medH || maxH > 1.65 * medH) continue;
+        if (Math.min(...ws) < 7 || Math.max(...ws) > 45) continue;
+      }
       const gaps: number[] = [];
       for (let i = 0; i < 6; i++) gaps.push(window[i + 1].x0 - window[i].x1);
       if (Math.min(...gaps) < -6 || Math.max(...gaps) > 55) continue;
       const totalW =
         Math.max(...window.map((b) => b.x1)) - Math.min(...window.map((b) => b.x0));
-      if (totalW < 130 || totalW > 560) continue;
+      const minTotalW = relaxed ? 60 : 130;
+      if (totalW < minTotalW || totalW > 560) continue;
 
       const mean = (arr: number[]) => arr.reduce((a, b) => a + b, 0) / arr.length;
       const std = (arr: number[]) => {
@@ -506,6 +548,27 @@ function canvasPreviewDataUrl(source: HTMLCanvasElement): string {
   return out.toDataURL("image/jpeg", 0.8);
 }
 
+function tightSharpness(
+  gray: Uint8Array,
+  w: number,
+  h: number,
+  boxes: Box[],
+): number {
+  const x0 = Math.max(0, Math.min(...boxes.map((b) => b.x0)) - 16);
+  const y0 = Math.max(0, Math.min(...boxes.map((b) => b.y0)) - 16);
+  const x1 = Math.min(w, Math.max(...boxes.map((b) => b.x1)) + 16);
+  const y1 = Math.min(h, Math.max(...boxes.map((b) => b.y1)) + 16);
+  const bw = x1 - x0;
+  const bh = y1 - y0;
+  if (bw < 3 || bh < 3) return 0;
+  const sub = new Uint8Array(bw * bh);
+  for (let y = 0; y < bh; y++) {
+    const srcRow = (y0 + y) * w + x0;
+    sub.set(gray.subarray(srcRow, srcRow + bw), y * bw);
+  }
+  return laplacianVariance(sub, bw, bh);
+}
+
 function softmax(logits: Float32Array, offset: number): { digit: number; confidence: number } {
   let max = -Infinity;
   for (let i = 0; i < 10; i++) {
@@ -546,16 +609,37 @@ export async function recognizeBondFrame(
     let sum = 0;
     for (let i = 0; i < gray.length; i++) sum += gray[i];
     const brightness = sum / gray.length;
-    const sharpness = laplacianVariance(gray, w, h);
 
     if (brightness < DARK_BRIGHTNESS_THRESHOLD) {
       return {
         status: "dark",
         message: "Too dark — move to brighter light",
         brightness,
+        sharpness: 0,
+      };
+    }
+
+    let boxes = segmentDigits(gray, w, h, false);
+    if (!boxes) boxes = segmentDigits(gray, w, h, true);
+    if (!boxes || boxes.length !== 7) {
+      const sharpness = laplacianVariance(gray, w, h);
+      if (sharpness < 5) {
+        return {
+          status: "blurry",
+          message: "Too blurry — hold steady and focus",
+          brightness,
+          sharpness,
+        };
+      }
+      return {
+        status: "no-number",
+        message: "Align all 7 digits inside the guide box",
+        brightness,
         sharpness,
       };
     }
+
+    const sharpness = tightSharpness(gray, w, h, boxes);
     if (sharpness < BLUR_SHARPNESS_THRESHOLD) {
       return {
         status: "blurry",
@@ -565,27 +649,37 @@ export async function recognizeBondFrame(
       };
     }
 
-    const boxes = segmentDigits(gray, w, h);
-    if (!boxes || boxes.length !== 7) {
-      return {
-        status: "no-number",
-        message: "Align all 7 digits inside the guide box",
-        brightness,
-        sharpness,
-      };
-    }
+    const fullGray = makeFullResGray(sourceCanvas);
+    const scaleX = fullGray.width > 0 ? fullGray.width / w : 1;
+    const scaleY = fullGray.height > 0 ? fullGray.height / h : 1;
 
     const tensors: Float32Array[] = [];
     const digitCrops: string[] = [];
     for (const box of boxes) {
-      const raw = paddedDigitCrop(gray, w, h, box);
+      const sbox: Box = {
+        x0: Math.max(0, Math.min(fullGray.width - 1, Math.round(box.x0 * scaleX))),
+        y0: Math.max(0, Math.min(fullGray.height - 1, Math.round(box.y0 * scaleY))),
+        x1: Math.max(1, Math.min(fullGray.width, Math.round(box.x1 * scaleX))),
+        y1: Math.max(1, Math.min(fullGray.height, Math.round(box.y1 * scaleY))),
+        area: box.area,
+      };
+      const raw =
+        fullGray.width > 0 && sbox.x1 - sbox.x0 >= 3 && sbox.y1 - sbox.y0 >= 5
+          ? paddedDigitCrop(fullGray.data, fullGray.width, fullGray.height, sbox)
+          : paddedDigitCrop(gray, w, h, box);
       const processed = preprocessDigitTo40(raw);
       const tensor = new Float32Array(DIGIT_SIZE * DIGIT_SIZE);
       for (let i = 0; i < processed.length; i++) {
         tensor[i] = processed[i] / 255;
       }
       tensors.push(tensor);
-      digitCrops.push(grayToDataUrl(raw.data, raw.width, raw.height, 3));
+      const previewScale = Math.max(
+        1,
+        Math.min(4, 84 / Math.max(1, raw.width, raw.height)),
+      );
+      digitCrops.push(
+        grayToDataUrl(raw.data, raw.width, raw.height, previewScale),
+      );
     }
 
     const input = new Float32Array(7 * DIGIT_SIZE * DIGIT_SIZE);

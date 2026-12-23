@@ -97,7 +97,6 @@ export default function BondCard({
   const inputRef = useRef<HTMLInputElement>(null);
   const scanningRef = useRef(false);
   const modelReadyRef = useRef(false);
-  const previewOpenRef = useRef(false);
   const previewNumbersRef = useRef<DetectedNumber[]>([]);
   const recentFramesRef = useRef<ScannedFrame[]>([]);
 
@@ -167,7 +166,11 @@ export default function BondCard({
         setStream(null);
       }
       const newStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: facing } },
+        video: {
+          facingMode: { ideal: facing },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 },
+        },
         audio: false,
       });
       if (videoRef.current) {
@@ -223,18 +226,13 @@ export default function BondCard({
   }, []);
 
   useEffect(() => {
-    previewOpenRef.current = isPreviewOpen;
     previewNumbersRef.current = previewNumbers;
-    if (isPreviewOpen) {
-      recentFramesRef.current = [];
-    }
-  }, [isPreviewOpen, previewNumbers]);
+  }, [previewNumbers]);
 
   const scanFrame = async () => {
     if (scanningRef.current) return;
     if (!videoRef.current || !videoRef.current.srcObject) return;
     if (!videoRef.current.videoWidth || !videoRef.current.videoHeight) return;
-    if (previewOpenRef.current) return;
     if (!modelReadyRef.current) {
       setScanStatus(
         modelState === "error"
@@ -276,40 +274,48 @@ export default function BondCard({
       const result = await recognizeBondFrame(canvas);
 
       if (result.status !== "ok" || !result.number) {
-        recentFramesRef.current = [];
         setScanStatus(result.message);
         return;
       }
 
       const now = Date.now();
-      const recent = recentFramesRef.current.filter((f) => now - f.at < 4500);
+      const recent = recentFramesRef.current
+        .filter((f) => now - f.at < 4000)
+        .slice(-6);
       const confidences = result.digits?.map((d) => d.confidence) ?? [];
+      const minConfidence = result.minConfidence ?? 0;
+      const isHighConfidence =
+        minConfidence >= HIGH_CONFIDENCE_THRESHOLD &&
+        confidences.length === 7;
+
+      if (!isHighConfidence) {
+        recentFramesRef.current = recent;
+        setScanStatus("Unclear digit — hold steady or move closer");
+        return;
+      }
+
       const frame: ScannedFrame = {
         number: result.number,
         confidences,
         at: now,
       };
       recent.push(frame);
-      const lastFrames = recent.slice(-5);
-      recentFramesRef.current = lastFrames;
+      recentFramesRef.current = recent;
 
-      const minConfidence = result.minConfidence ?? 0;
-      const isHighConfidence =
-        minConfidence >= HIGH_CONFIDENCE_THRESHOLD &&
-        confidences.length === 7;
-      const agreeing = lastFrames.filter(
+      const agreeing = recent.filter(
         (f) =>
           f.number === result.number &&
           f.confidences.length === 7 &&
           Math.min(...f.confidences) >= HIGH_CONFIDENCE_THRESHOLD,
       );
+      const veryHighAgreeing = agreeing.filter(
+        (f) => Math.min(...f.confidences) >= 0.96,
+      ).length;
+      const accepted =
+        agreeing.length >= 3 ||
+        (veryHighAgreeing >= 2 && minConfidence >= 0.96);
 
-      if (!isHighConfidence) {
-        setScanStatus("Unclear digit — hold steady or move closer");
-        return;
-      }
-
-      if (agreeing.length >= 3) {
+      if (accepted) {
         const alreadyDetected = previewNumbersRef.current.some(
           (p) => p.value === result.number,
         );
@@ -327,7 +333,7 @@ export default function BondCard({
         recentFramesRef.current = [];
         setIsPreviewOpen(true);
       } else {
-        setScanStatus(`Hold steady… ${Math.min(agreeing.length, 2)}/3`);
+        setScanStatus(`Hold steady… ${agreeing.length}/3`);
       }
     } catch (err) {
       console.error("Frame scan error", err);
@@ -353,7 +359,7 @@ export default function BondCard({
     const tick = async () => {
       if (cancelled) return;
       await scanFrame();
-      if (!cancelled) timer = window.setTimeout(tick, 600);
+      if (!cancelled) timer = window.setTimeout(tick, 250);
     };
     tick();
     return () => {
