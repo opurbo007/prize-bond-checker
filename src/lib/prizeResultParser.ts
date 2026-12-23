@@ -77,18 +77,23 @@ export function parsePrizeResultLines(rawLines: string[]): ParsedPrizeResult {
     .map((line) => normalizeDigits(line).replace(/\s+/g, " ").trim())
     .filter((line) => line.length > 0);
 
-  const headings = lines
+  const allHeadings = lines
     .map((line, index) => ({ index, heading: parseHeading(line) }))
     .filter(
       (entry): entry is { index: number; heading: ParsedHeading } =>
         entry.heading !== null,
     );
 
-  if (headings.length === 0) {
+  const firstPrizeIndex = allHeadings.findIndex(
+    (entry) => entry.heading.rank === 1,
+  );
+  if (firstPrizeIndex === -1) {
     throw new PrizeResultParseError(
       "Could not find the prize result tables in this PDF. Please upload the original result PDF.",
     );
   }
+
+  const headings = allHeadings.slice(firstPrizeIndex);
 
   if (headings.length !== EXPECTED_PRIZE_COUNTS.length) {
     throw new PrizeResultParseError(

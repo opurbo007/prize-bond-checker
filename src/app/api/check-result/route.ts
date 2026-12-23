@@ -5,13 +5,12 @@ import { getUserFromCookie } from "@/lib/auth";
 import { Card } from "@/models/card";
 import { ApiError } from "@/lib/ApiError";
 import { ApiResponse } from "@/lib/ApiResponse";
-import { convertBanglaDigits } from "@/lib/bondNumbers";
 import {
   parsePrizeResultLines,
   PrizeResultParseError,
-  type PrizeGroup,
   type ParsedPrizeResult,
 } from "@/lib/prizeResultParser";
+import { matchSavedBondsToPrizeResult } from "@/lib/prizeResultMatcher";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -109,12 +108,6 @@ async function extractPdfLines(data: Uint8Array): Promise<string[]> {
   }
 }
 
-function normalizeSavedBond(value: unknown): string {
-  const digits = convertBanglaDigits(String(value ?? "")).replace(/\D/g, "");
-  if (!digits) return "";
-  return digits.length >= 7 ? digits.slice(-7) : digits.padStart(7, "0");
-}
-
 export async function POST(req: NextRequest) {
   try {
     const user = await getUserFromCookie();
@@ -167,58 +160,23 @@ export async function POST(req: NextRequest) {
       .select("name prizeBonds")
       .lean()) as unknown as SavedBondCard[];
 
-    const cardsByNumber = new Map<string, string[]>();
-
-    for (const card of cards) {
+    const savedBonds = cards.flatMap((card) => {
       const cardName = card.name?.trim() || "Untitled card";
-      for (const bond of card.prizeBonds ?? []) {
-        const number = normalizeSavedBond(bond.number);
-        if (!number) continue;
-
-        const cardNames = cardsByNumber.get(number);
-        if (cardNames) {
-          if (!cardNames.includes(cardName)) cardNames.push(cardName);
-        } else {
-          cardsByNumber.set(number, [cardName]);
-        }
-      }
-    }
-
-    const winningGroupByNumber = new Map<string, PrizeGroup>();
-    for (const group of parsed.groups) {
-      for (const number of group.numbers) {
-        winningGroupByNumber.set(number, group);
-      }
-    }
-
-    const results = Array.from(cardsByNumber.entries()).map(([number, cardNames]) => {
-      const group = winningGroupByNumber.get(number);
-      return {
-        number,
-        matched: Boolean(group),
-        prizeRank: group?.rank ?? null,
-        rankLabel: group?.rankLabel ?? null,
-        amount: group?.amount ?? null,
-        cards: cardNames,
-      };
+      return (card.prizeBonds ?? []).map((bond) => ({
+        number: bond.number,
+        cardName,
+      }));
     });
-
-    results.sort((a, b) => {
-      if (a.matched !== b.matched) return a.matched ? -1 : 1;
-      if (a.matched && b.matched) {
-        const rankDiff = (a.prizeRank ?? 99) - (b.prizeRank ?? 99);
-        if (rankDiff !== 0) return rankDiff;
-      }
-      return a.number.localeCompare(b.number);
-    });
+    const { results, savedBondCount, matchedCount } =
+      matchSavedBondsToPrizeResult(parsed, savedBonds);
 
     return NextResponse.json(
       new ApiResponse(
         200,
         {
           totalWinningNumbers: parsed.winningNumbers.length,
-          savedBondCount: cardsByNumber.size,
-          matchedCount: results.filter((result) => result.matched).length,
+          savedBondCount,
+          matchedCount,
           results,
         },
         "Result checked",

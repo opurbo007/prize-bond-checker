@@ -6,6 +6,11 @@ const nextConfig: NextConfig = {
   swcMinify: true, // ✅ Faster production builds
   output: "standalone", // ✅ Good for Docker/production deployments
   serverExternalPackages: ["pdfjs-dist"],
+  outputFileTracingIncludes: {
+    "/api/check-result": [
+      "./node_modules/pdfjs-dist/legacy/build/pdf.worker.mjs",
+    ],
+  },
   typescript: {
     ignoreBuildErrors: false, // ✅ Fail build on TS errors (safer for prod)
   },
