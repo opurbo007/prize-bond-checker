@@ -411,7 +411,7 @@ export default function BondCard({
             </Button>
           ) : (
             <Button
-              onClick={startCamera}
+              onClick={() => startCamera()}
               className="flex-1 bg-gray-800 text-white hover:bg-gray-700 rounded-md"
               disabled={!!stream}
             >
