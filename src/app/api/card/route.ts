@@ -63,10 +63,10 @@ export async function POST(req: NextRequest) {
       throw new ApiError(400, "Card name is required");
     }
 
-    const lastCard = await Card.findOne({ userId: user.id })
+    const lastCard = (await Card.findOne({ userId: user.id })
       .sort({ order: -1, createdAt: -1 })
       .select("order")
-      .lean();
+      .lean()) as { order?: number } | null;
     const nextOrder = (lastCard?.order ?? -1) + 1;
 
     const newCard = await Card.create({
