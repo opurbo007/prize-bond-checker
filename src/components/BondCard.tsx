@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import Link from "next/link";
 import Tesseract from "tesseract.js";
 import { SwitchCamera } from "lucide-react";
+import RangeBondDialog from "@/components/RangeBondDialog";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -35,7 +36,11 @@ interface BondCardProps {
   name: string;
   totalBond: number;
   totalWin: number;
-  onAddBond: (cardId: string, bondInput: string | string[]) => Promise<void>;
+  existingNumbers?: string[];
+  onAddBond: (
+    cardId: string,
+    bondInput: string | string[],
+  ) => Promise<{ added: number; skipped: number }>;
   onEditCard: (cardId: string, newName: string) => Promise<void>;
   onDeleteCard: (cardId: string) => Promise<void>;
   loading?: boolean;
@@ -46,6 +51,7 @@ export default function BondCard({
   name,
   totalBond,
   totalWin,
+  existingNumbers = [],
   onAddBond,
   onEditCard,
   onDeleteCard,
@@ -58,6 +64,7 @@ export default function BondCard({
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [previewNumbers, setPreviewNumbers] = useState<{ value: string }[]>([]);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [isRangeOpen, setIsRangeOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [facingMode, setFacingMode] = useState<"environment" | "user">(
@@ -341,6 +348,16 @@ export default function BondCard({
           Add
         </Button>
       </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => setIsRangeOpen(true)}
+        disabled={isLoading}
+        className="mt-2 w-full border-black text-black hover:bg-black hover:text-white rounded-md"
+      >
+        Add Serial Range
+      </Button>
 
       {/* Camera */}
       {/* Camera */}
@@ -593,6 +610,14 @@ export default function BondCard({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <RangeBondDialog
+        open={isRangeOpen}
+        onOpenChange={setIsRangeOpen}
+        existingNumbers={existingNumbers}
+        onSave={(numbers) => onAddBond(cardId, numbers)}
+        disabled={isLoading}
+      />
     </div>
   );
 }

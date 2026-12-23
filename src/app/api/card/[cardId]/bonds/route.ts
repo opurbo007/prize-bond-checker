@@ -5,6 +5,7 @@ import { Card } from "@/models/card";
 import { ApiError } from "@/lib/ApiError";
 import { ApiResponse } from "@/lib/ApiResponse";
 import { PrizeBond } from "@/lib/types";
+import { convertBanglaDigits } from "@/lib/bondNumbers";
 
 export async function POST(
   req: NextRequest,
@@ -24,37 +25,53 @@ export async function POST(
       throw new ApiError(400, "Bond numbers are required");
     }
 
-    const bondsToInsert = numbers.map((num: string) => ({
-      number: num,
-      purchaseDate: new Date(),
-      status: "hold",
-    }));
-
-    const updatedCard = await Card.findOneAndUpdate(
-      { _id: cardId, userId: user.id },
-      {
-        $push: {
-          prizeBonds: {
-            $each: bondsToInsert,
-          },
-        },
-      },
-      { new: true },
+    const normalizedNumbers: string[] = numbers.map((num: unknown) =>
+      convertBanglaDigits(String(num ?? "")).trim(),
     );
-    if (!updatedCard) throw new ApiError(404, "Card not found");
+
+    if (normalizedNumbers.some((num) => !/^\d+$/.test(num))) {
+      throw new ApiError(400, "Bond numbers must contain digits only");
+    }
+
+    const card = await Card.findOne({ _id: cardId, userId: user.id });
+    if (!card) throw new ApiError(404, "Card not found");
+
+    const existingNumbers = new Set(
+      card.prizeBonds.map((bond: PrizeBond) => String(bond.number)),
+    );
+
+    const uniqueNumbers = Array.from(new Set(normalizedNumbers));
+    const numbersToAdd = uniqueNumbers.filter(
+      (num) => !existingNumbers.has(num),
+    );
+    const skipped = normalizedNumbers.length - numbersToAdd.length;
+
+    if (numbersToAdd.length > 0) {
+      card.prizeBonds.push(
+        ...numbersToAdd.map((num) => ({
+          number: num,
+          purchaseDate: new Date(),
+          status: "hold" as const,
+        })),
+      );
+      await card.save();
+    }
 
     const cardWithCounts = {
-      ...updatedCard.toObject(),
-      totalBond: updatedCard.prizeBonds.filter(
+      ...card.toObject(),
+      totalBond: card.prizeBonds.filter(
         (b: PrizeBond) => b.status !== "sell" && b.status !== "win",
       ).length,
-      totalWin: updatedCard.prizeBonds.filter(
-        (b: PrizeBond) => b.status === "win",
-      ).length,
+      totalWin: card.prizeBonds.filter((b: PrizeBond) => b.status === "win")
+        .length,
     };
 
     return NextResponse.json(
-      new ApiResponse(200, { card: cardWithCounts }, "Bond added"),
+      new ApiResponse(
+        200,
+        { card: cardWithCounts, added: numbersToAdd.length, skipped },
+        "Bonds processed",
+      ),
     );
   } catch (error) {
     console.error("POST /api/card/[cardId]/bonds - error:", error);

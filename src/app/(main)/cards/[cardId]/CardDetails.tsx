@@ -32,6 +32,7 @@ import {
 
 import { ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "@/components/DataTable";
+import RangeBondDialog from "@/components/RangeBondDialog";
 import { toast } from "sonner";
 
 import LoadingSkeleton from "./Skeleton";
@@ -68,6 +69,7 @@ export default function CardDetails({ cardId }: Props) {
   });
   const [bondInput, setBondInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isRangeOpen, setIsRangeOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const fetchCardDetails = useCallback(async () => {
@@ -196,6 +198,43 @@ export default function CardDetails({ cardId }: Props) {
       setTimeout(() => {
         inputRef.current?.focus();
       }, 0);
+    }
+  };
+
+  const handleRangeSave = async (
+    numbers: string[],
+  ): Promise<{ added: number; skipped: number }> => {
+    try {
+      const res = await fetch(`/api/card/${cardId}/bonds`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ numbers }),
+      });
+
+      const json = await res.json();
+
+      if (!res.ok) {
+        toast.error(json.message || "Failed to add bonds");
+        return { added: 0, skipped: 0 };
+      }
+
+      const added = json.data.added ?? numbers.length;
+      const skipped = json.data.skipped ?? 0;
+
+      await fetchCardDetails();
+      if (added > 0 && skipped > 0) {
+        toast.success(`Added ${added} bond${added === 1 ? "" : "s"}, skipped ${skipped} duplicate${skipped === 1 ? "" : "s"}.`);
+      } else if (added > 0) {
+        toast.success(`Added ${added} bond${added === 1 ? "" : "s"}.`);
+      } else {
+        toast.info(`Skipped ${skipped} duplicate${skipped === 1 ? "" : "s"}.`);
+      }
+
+      return { added, skipped };
+    } catch (err) {
+      console.error("Error adding bonds:", err);
+      toast.error("Failed to add bonds. Please try again.");
+      return { added: 0, skipped: 0 };
     }
   };
 
@@ -350,6 +389,14 @@ export default function CardDetails({ cardId }: Props) {
             >
               {isLoading ? "Adding..." : "Add"}
             </Button>
+            <Button
+              variant="outline"
+              className="border border-gray-500 shadow-sm"
+              onClick={() => setIsRangeOpen(true)}
+              disabled={isLoading}
+            >
+              Serial Ranges
+            </Button>
           </div>
         </div>
         {selectedBondIds.size > 0 && (
@@ -462,6 +509,14 @@ export default function CardDetails({ cardId }: Props) {
           </DialogContent>
         </Dialog>
       )}
+
+      <RangeBondDialog
+        open={isRangeOpen}
+        onOpenChange={setIsRangeOpen}
+        existingNumbers={card.prizeBonds.map((bond) => bond.number)}
+        onSave={handleRangeSave}
+        disabled={isLoading}
+      />
     </div>
   );
 }

@@ -106,7 +106,7 @@ export default function HomePage() {
   const handleAddBond = async (
     cardId: string,
     bondInput: string | string[],
-  ) => {
+  ): Promise<{ added: number; skipped: number }> => {
     const numbers = Array.isArray(bondInput) ? bondInput : [bondInput];
 
     try {
@@ -119,19 +119,31 @@ export default function HomePage() {
       const json = await res.json();
 
       if (!res.ok) {
-        toast.error("Fail to add Bond");
-        return;
+        toast.error(json.message || "Failed to add bond");
+        return { added: 0, skipped: 0 };
       }
 
       const updatedCard = json.data.card;
-      toast.success("Bond added successfully!");
+      const added = json.data.added ?? numbers.length;
+      const skipped = json.data.skipped ?? 0;
+
+      if (added > 0 && skipped > 0) {
+        toast.success(`Added ${added} bond${added === 1 ? "" : "s"}, skipped ${skipped} duplicate${skipped === 1 ? "" : "s"}.`);
+      } else if (added > 0) {
+        toast.success(`Added ${added} bond${added === 1 ? "" : "s"}.`);
+      } else {
+        toast.info(`Skipped ${skipped} duplicate${skipped === 1 ? "" : "s"}.`);
+      }
 
       setCards((prev) =>
         prev.map((card) => (card._id === cardId ? updatedCard : card)),
       );
+
+      return { added, skipped };
     } catch (err) {
       console.error("Error adding bond:", err);
       toast.error("Failed to add bond. Please try again.");
+      return { added: 0, skipped: 0 };
     }
   };
 
@@ -429,13 +441,14 @@ export default function HomePage() {
       ) : (
         <div className=" flex items-center justify-center p-4 bg-white">
           <div className="w-full max-w-7xl grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 justify-center">
-            {cards.map(({ _id, name, totalBond, totalWin }) => (
+            {cards.map(({ _id, name, totalBond, totalWin, prizeBonds }) => (
               <div key={_id} className="min-w-[280px]">
                 <BondCard
                   cardId={_id}
                   name={name}
                   totalBond={totalBond}
                   totalWin={totalWin}
+                  existingNumbers={(prizeBonds ?? []).map((b) => b.number)}
                   onAddBond={handleAddBond}
                   onDeleteCard={onDeleteCard}
                   onEditCard={onEditCard}
