@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import Link from "next/link";
 import Tesseract from "tesseract.js";
+import { SwitchCamera } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -59,6 +60,10 @@ export default function BondCard({
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
+  const [facingMode, setFacingMode] = useState<"environment" | "user">(
+    "environment",
+  );
+  const [switching, setSwitching] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -130,14 +135,22 @@ export default function BondCard({
   };
 
   // Start webcam
-  const startCamera = async () => {
+  const startCamera = async (facing: "environment" | "user" = facingMode) => {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        videoRef.current.play();
+      if (stream) {
+        stream.getTracks().forEach((track) => track.stop());
+        setStream(null);
       }
-      setStream(stream);
+      const newStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: facing } },
+        audio: false,
+      });
+      if (videoRef.current) {
+        videoRef.current.srcObject = newStream;
+        await videoRef.current.play().catch(() => {});
+      }
+      setFacingMode(facing);
+      setStream(newStream);
     } catch (err) {
       console.error("Camera access denied", err);
       alert("Camera access denied or unavailable");
@@ -150,6 +163,19 @@ export default function BondCard({
       setOcrBuffer({});
     }
   };
+  const switchCamera = async () => {
+    if (!stream || switching) return;
+    setSwitching(true);
+    const next = facingMode === "environment" ? "user" : "environment";
+    await startCamera(next);
+    setSwitching(false);
+  };
+
+  useEffect(() => {
+    return () => {
+      stream?.getTracks().forEach((track) => track.stop());
+    };
+  }, [stream]);
   const workerRef = useRef<Tesseract.Worker | null>(null);
 
   useEffect(() => {
@@ -328,6 +354,17 @@ export default function BondCard({
           />
           {stream && (
             <div className="absolute inset-0 pointer-events-none">
+              <Button
+                type="button"
+                size="sm"
+                onClick={switchCamera}
+                disabled={switching}
+                className="pointer-events-auto absolute top-2 right-2 z-10 bg-black/70 text-white hover:bg-black/90 rounded-full gap-1.5"
+                aria-label="Switch camera"
+              >
+                <SwitchCamera className="h-4 w-4" />
+                <span className="text-xs">Switch</span>
+              </Button>
               {/* Dark overlay with hole in the middle */}
               <div className="absolute inset-0 bg-black/40" />
               <div
@@ -435,7 +472,7 @@ export default function BondCard({
       </AlertDialog>
       {/* Preview Modal */}
       <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
-        <DialogContent className="sm:max-w-[900px] w-2xl max-w-lg">
+        <DialogContent className="sm:max-w-[900px]">
           <DialogHeader>
             <DialogTitle>Detected Bonds</DialogTitle>
           </DialogHeader>
