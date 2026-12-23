@@ -52,7 +52,6 @@ export default function RangeBondDialog({
       setRows([makeRow()]);
       setResult(null);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const analysis = useMemo(

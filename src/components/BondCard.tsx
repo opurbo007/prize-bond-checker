@@ -1,5 +1,4 @@
 "use client";
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -626,7 +625,7 @@ export default function BondCard({
               {previewNumbers
                 .map((numObj, index) => ({ ...numObj, index }))
                 .reverse()
-                .map((numObj, i) => {
+                .map((numObj) => {
                   const { value } = numObj;
                   const numbers = previewNumbers.map((p) => p.value);
                   const analysis = analyzeBanglaPrizeBonds(numbers);
