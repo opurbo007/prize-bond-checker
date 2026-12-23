@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true, // ✅ Helps catch potential issues in dev
   swcMinify: true, // ✅ Faster production builds
   output: "standalone", // ✅ Good for Docker/production deployments
+  serverExternalPackages: ["pdfjs-dist"],
   typescript: {
     ignoreBuildErrors: false, // ✅ Fail build on TS errors (safer for prod)
   },

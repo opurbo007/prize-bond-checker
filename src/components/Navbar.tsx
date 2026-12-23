@@ -35,13 +35,21 @@ export default function Navbar({ name }: { name?: string }) {
         </Link>
       </div>
 
-      <Button
-        variant="outline"
-        onClick={handleLogout}
-        className="border-black text-black hover:bg-black hover:text-white"
-      >
-        Logout
-      </Button>
+      <div className="flex items-center gap-3">
+        <Link
+          href="/check-result"
+          className="rounded-md border border-gray-300 px-4 py-2 text-sm font-medium text-gray-800 transition-colors hover:bg-gray-100"
+        >
+          Check Result
+        </Link>
+        <Button
+          variant="outline"
+          onClick={handleLogout}
+          className="border-black text-black hover:bg-black hover:text-white"
+        >
+          Logout
+        </Button>
+      </div>
     </nav>
   );
 }
