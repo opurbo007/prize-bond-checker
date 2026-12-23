@@ -14,7 +14,9 @@ export async function GET(_req: NextRequest) {
     const user = await getUserFromCookie();
     if (!user) throw new ApiError(401, "Unauthorized");
 
-    const cards = await Card.find({ userId: user.id }).lean();
+    const cards = await Card.find({ userId: user.id })
+      .sort({ order: 1, createdAt: 1 })
+      .lean();
 
     const cardsWithStats = cards.map((card) => {
       const heldBonds = card.prizeBonds.filter(
@@ -29,6 +31,7 @@ export async function GET(_req: NextRequest) {
         _id: card._id,
         name: card.name,
         prizeBonds: card.prizeBonds,
+        order: card.order ?? 0,
         totalBond: heldBonds.length,
         totalWin: winBonds.length,
       };
@@ -60,10 +63,17 @@ export async function POST(req: NextRequest) {
       throw new ApiError(400, "Card name is required");
     }
 
+    const lastCard = await Card.findOne({ userId: user.id })
+      .sort({ order: -1, createdAt: -1 })
+      .select("order")
+      .lean();
+    const nextOrder = (lastCard?.order ?? -1) + 1;
+
     const newCard = await Card.create({
       name,
       userId: user.id,
       totalWin: 0,
+      order: nextOrder,
       prizeBonds: [],
     });
 

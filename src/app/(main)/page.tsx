@@ -1,9 +1,14 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import {
+  useState,
+  useEffect,
+  useRef,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Download, PlusCircle, X } from "lucide-react";
+import { Download, GripVertical, PlusCircle, X } from "lucide-react";
 import BondCard from "@/components/BondCard";
 import { downloadBondNumbersExcel } from "@/lib/exportBondsToExcel";
 
@@ -32,6 +37,7 @@ type Card = {
   name: string;
   totalBond: number;
   totalWin: number;
+  order?: number;
   prizeBonds: Bond[];
 };
 
@@ -50,6 +56,17 @@ export default function HomePage() {
       bond: Bond;
     }[]
   >([]);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const cardsRef = useRef<Card[]>([]);
+  const dragRef = useRef<{
+    id: string;
+    changed: boolean;
+    lastTargetId: string | null;
+  } | null>(null);
+
+  useEffect(() => {
+    cardsRef.current = cards;
+  }, [cards]);
 
   const fetchCards = async () => {
     try {
@@ -71,6 +88,110 @@ export default function HomePage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const persistCardOrder = async (cardIds: string[]) => {
+    try {
+      const res = await fetch("/api/card/reorder", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cardIds }),
+      });
+
+      if (!res.ok) {
+        const json = await res.json().catch(() => null);
+        throw new Error(json?.message || "Failed to save card order");
+      }
+    } catch (error) {
+      console.error("Failed to save card order", error);
+      toast.error("Failed to save card order");
+      await fetchCards();
+    }
+  };
+
+  const handleCardDragStart = (
+    event: ReactPointerEvent<HTMLButtonElement>,
+    cardId: string,
+  ) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    dragRef.current = {
+      id: cardId,
+      changed: false,
+      lastTargetId: null,
+    };
+    setDraggingId(cardId);
+
+    const handlePointerMove = (moveEvent: PointerEvent) => {
+      const drag = dragRef.current;
+      if (!drag) return;
+
+      moveEvent.preventDefault();
+
+      if (moveEvent.clientY < 80) {
+        window.scrollBy(0, -12);
+      } else if (moveEvent.clientY > window.innerHeight - 80) {
+        window.scrollBy(0, 12);
+      }
+
+      const element = document.elementFromPoint(
+        moveEvent.clientX,
+        moveEvent.clientY,
+      ) as HTMLElement | null;
+      const cardElement = element?.closest(
+        "[data-card-id]",
+      ) as HTMLElement | null;
+      const targetId = cardElement?.dataset.cardId;
+
+      if (!targetId) {
+        drag.lastTargetId = null;
+        return;
+      }
+
+      if (targetId === drag.id) {
+        drag.lastTargetId = null;
+        return;
+      }
+
+      if (targetId === drag.lastTargetId) return;
+      drag.lastTargetId = targetId;
+
+      const list = [...cardsRef.current];
+      const fromIndex = list.findIndex((card) => card._id === drag.id);
+      const toIndex = list.findIndex((card) => card._id === targetId);
+
+      if (fromIndex === -1 || toIndex === -1 || fromIndex === toIndex) return;
+
+      const [movedCard] = list.splice(fromIndex, 1);
+      list.splice(toIndex, 0, movedCard);
+
+      cardsRef.current = list;
+      drag.changed = true;
+      setCards(list);
+    };
+
+    const finishDrag = () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", finishDrag);
+      window.removeEventListener("pointercancel", finishDrag);
+
+      const drag = dragRef.current;
+      dragRef.current = null;
+      setDraggingId(null);
+
+      if (drag?.changed) {
+        void persistCardOrder(cardsRef.current.map((card) => card._id));
+      }
+    };
+
+    window.addEventListener("pointermove", handlePointerMove, {
+      passive: false,
+    });
+    window.addEventListener("pointerup", finishDrag);
+    window.addEventListener("pointercancel", finishDrag);
   };
 
   const handleCreate = async (close: () => void) => {
@@ -442,7 +563,22 @@ export default function HomePage() {
         <div className=" flex items-center justify-center p-4 bg-white">
           <div className="w-full max-w-7xl grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 justify-center">
             {cards.map(({ _id, name, totalBond, totalWin, prizeBonds }) => (
-              <div key={_id} className="min-w-[280px]">
+              <div
+                key={_id}
+                data-card-id={_id}
+                className={`relative min-w-[280px] transition-opacity ${
+                  draggingId === _id ? "z-10 opacity-60" : ""
+                }`}
+              >
+                <button
+                  type="button"
+                  aria-label={`Drag ${name} to reorder`}
+                  title="Drag to reorder"
+                  onPointerDown={(event) => handleCardDragStart(event, _id)}
+                  className="absolute -top-3 -left-3 z-20 flex h-8 w-8 touch-none cursor-grab select-none items-center justify-center rounded-full border border-neutral-300 bg-white text-neutral-700 shadow-md transition hover:bg-neutral-100 active:cursor-grabbing dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                >
+                  <GripVertical className="h-4 w-4" />
+                </button>
                 <BondCard
                   cardId={_id}
                   name={name}

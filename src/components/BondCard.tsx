@@ -8,6 +8,7 @@ import {
   DOUBTFUL_THRESHOLD,
   GUIDE_BOX,
   HIGH_CONFIDENCE_THRESHOLD,
+  createLineCropPreview,
   preloadDigitModel,
   recognizeBondFrame,
 } from "@/lib/bondDigitModel";
@@ -38,9 +39,8 @@ import {
 
 interface DetectedNumber {
   value: string;
-  confidences?: number[];
-  digitCrops?: string[];
   lineCrop?: string;
+  minConfidence?: number;
 }
 
 interface ScannedFrame {
@@ -81,7 +81,9 @@ export default function BondCard({
   const [editName, setEditName] = useState(name);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [previewNumbers, setPreviewNumbers] = useState<DetectedNumber[]>([]);
-  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [addingPreview, setAddingPreview] = useState(false);
+  const [paneDims, setPaneDims] = useState({ width: 0, height: 0 });
+  const [videoDims, setVideoDims] = useState({ width: 16, height: 9 });
   const [isRangeOpen, setIsRangeOpen] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [facingMode, setFacingMode] = useState<"environment" | "user">(
@@ -93,6 +95,7 @@ export default function BondCard({
   );
   const [scanStatus, setScanStatus] = useState("Starting camera...");
   const videoRef = useRef<HTMLVideoElement>(null);
+  const cameraPaneRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const scanningRef = useRef(false);
@@ -173,10 +176,6 @@ export default function BondCard({
         },
         audio: false,
       });
-      if (videoRef.current) {
-        videoRef.current.srcObject = newStream;
-        await videoRef.current.play().catch(() => {});
-      }
       setFacingMode(facing);
       setStream(newStream);
     } catch (err) {
@@ -229,6 +228,41 @@ export default function BondCard({
     previewNumbersRef.current = previewNumbers;
   }, [previewNumbers]);
 
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !stream) return;
+
+    const syncVideoDims = () => {
+      if (video.videoWidth > 0 && video.videoHeight > 0) {
+        setVideoDims({ width: video.videoWidth, height: video.videoHeight });
+      }
+    };
+
+    video.srcObject = stream;
+    syncVideoDims();
+    video.addEventListener("loadedmetadata", syncVideoDims);
+    video.addEventListener("resize", syncVideoDims);
+    video.play().catch(() => {});
+
+    return () => {
+      video.removeEventListener("loadedmetadata", syncVideoDims);
+      video.removeEventListener("resize", syncVideoDims);
+    };
+  }, [stream]);
+
+  useEffect(() => {
+    if (!stream) return;
+    const pane = cameraPaneRef.current;
+    if (!pane) return;
+
+    const syncPaneDims = () =>
+      setPaneDims({ width: pane.clientWidth, height: pane.clientHeight });
+    syncPaneDims();
+    const observer = new ResizeObserver(syncPaneDims);
+    observer.observe(pane);
+    return () => observer.disconnect();
+  }, [stream]);
+
   const scanFrame = async () => {
     if (scanningRef.current) return;
     if (!videoRef.current || !videoRef.current.srcObject) return;
@@ -280,15 +314,13 @@ export default function BondCard({
 
       const now = Date.now();
       const recent = recentFramesRef.current
-        .filter((f) => now - f.at < 4000)
+        .filter((f) => now - f.at < 3000)
         .slice(-6);
       const confidences = result.digits?.map((d) => d.confidence) ?? [];
       const minConfidence = result.minConfidence ?? 0;
-      const isHighConfidence =
-        minConfidence >= HIGH_CONFIDENCE_THRESHOLD &&
-        confidences.length === 7;
+      const isUsable = minConfidence >= 0.78 && confidences.length === 7;
 
-      if (!isHighConfidence) {
+      if (!isUsable) {
         recentFramesRef.current = recent;
         setScanStatus("Unclear digit — hold steady or move closer");
         return;
@@ -306,34 +338,41 @@ export default function BondCard({
         (f) =>
           f.number === result.number &&
           f.confidences.length === 7 &&
-          Math.min(...f.confidences) >= HIGH_CONFIDENCE_THRESHOLD,
+          Math.min(...f.confidences) >= 0.78,
       );
-      const veryHighAgreeing = agreeing.filter(
-        (f) => Math.min(...f.confidences) >= 0.96,
+      const highAgreeing = agreeing.filter(
+        (f) => Math.min(...f.confidences) >= HIGH_CONFIDENCE_THRESHOLD,
+      );
+      const veryHighAgreeing = highAgreeing.filter(
+        (f) => Math.min(...f.confidences) >= 0.95,
       ).length;
       const accepted =
-        agreeing.length >= 3 ||
-        (veryHighAgreeing >= 2 && minConfidence >= 0.96);
+        highAgreeing.length >= 3 ||
+        (veryHighAgreeing >= 2 && minConfidence >= 0.95) ||
+        agreeing.length >= 4;
+      const needed = minConfidence >= HIGH_CONFIDENCE_THRESHOLD ? 3 : 4;
 
       if (accepted) {
         const alreadyDetected = previewNumbersRef.current.some(
           (p) => p.value === result.number,
         );
-        if (!alreadyDetected && result.digits) {
+        if (!alreadyDetected) {
           const detected: DetectedNumber = {
             value: result.number,
-            confidences: result.digits.map((d) => d.confidence),
-            digitCrops: result.digits.map((d) => d.cropDataUrl),
-            lineCrop: result.lineCropDataUrl,
+            lineCrop: createLineCropPreview(canvas),
+            minConfidence: result.minConfidence,
           };
           setPreviewNumbers((prev) => [...prev, detected]);
           previewNumbersRef.current = [...previewNumbersRef.current, detected];
+          setScanStatus(`Accepted ${result.number} — align next bond`);
+        } else {
+          setScanStatus(`Already detected ${result.number} — align next bond`);
         }
-        setScanStatus(`Accepted ${result.number}`);
         recentFramesRef.current = [];
-        setIsPreviewOpen(true);
       } else {
-        setScanStatus(`Hold steady… ${agreeing.length}/3`);
+        setScanStatus(
+          `Hold steady… ${Math.min(agreeing.length, needed)}/${needed}`,
+        );
       }
     } catch (err) {
       console.error("Frame scan error", err);
@@ -359,7 +398,7 @@ export default function BondCard({
     const tick = async () => {
       if (cancelled) return;
       await scanFrame();
-      if (!cancelled) timer = window.setTimeout(tick, 250);
+      if (!cancelled) timer = window.setTimeout(tick, 150);
     };
     tick();
     return () => {
@@ -369,8 +408,193 @@ export default function BondCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stream, modelState]);
 
+  const handleDetectedNumberChange = (index: number, raw: string) => {
+    const cleaned = convert(raw).replace(/\D/g, "").slice(0, 7);
+    setPreviewNumbers((prev) => {
+      const next = prev.map((item, i) =>
+        i === index
+          ? { ...item, value: cleaned, minConfidence: undefined }
+          : item,
+      );
+      previewNumbersRef.current = next;
+      return next;
+    });
+  };
+
+  const handleDetectedRemove = (index: number) => {
+    setPreviewNumbers((prev) => {
+      const next = prev.filter((_, i) => i !== index);
+      previewNumbersRef.current = next;
+      return next;
+    });
+  };
+
+  const handleAddDetectedBonds = async () => {
+    const valid = analyzeBanglaPrizeBonds(
+      previewNumbersRef.current.map((item) => item.value.trim()),
+    ).valid;
+    if (valid.length === 0) return;
+
+    setAddingPreview(true);
+    try {
+      const result = await onAddBond(cardId, valid);
+      if (result.added > 0 || result.skipped > 0) {
+        setPreviewNumbers([]);
+        previewNumbersRef.current = [];
+        recentFramesRef.current = [];
+        if (stream) {
+          setScanStatus("Saved — align the next bond number");
+        }
+      }
+    } finally {
+      setAddingPreview(false);
+    }
+  };
+
+  const detectedAnalysis = analyzeBanglaPrizeBonds(
+    previewNumbers.map((item) => item.value),
+  );
+  const validDetectedCount = detectedAnalysis.valid.length;
+
+  const cameraFit =
+    paneDims.width > 0 &&
+    paneDims.height > 0 &&
+    videoDims.width > 0 &&
+    videoDims.height > 0
+      ? (() => {
+          const scale = Math.min(
+            paneDims.width / videoDims.width,
+            paneDims.height / videoDims.height,
+          );
+          const width = videoDims.width * scale;
+          const height = videoDims.height * scale;
+          return {
+            left: (paneDims.width - width) / 2,
+            top: (paneDims.height - height) / 2,
+            width,
+            height,
+          };
+        })()
+      : null;
+
+  const scanStatusClass =
+    scanStatus.startsWith("Too dark") ||
+    scanStatus.startsWith("Too blurry") ||
+    scanStatus.startsWith("Recognition") ||
+    scanStatus.startsWith("Recognition model") ||
+    scanStatus.startsWith("Unclear")
+      ? "text-red-400"
+      : scanStatus.startsWith("Accepted") ||
+          scanStatus.startsWith("Saved")
+        ? "text-green-400"
+        : "text-neutral-200";
+
+  const renderDetectedContent = () => (
+    <div className="space-y-3">
+      <div className="rounded-md bg-neutral-100 p-2 text-xs">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 font-medium">
+          <span className="text-green-700">
+            Valid: {detectedAnalysis.valid.length}
+          </span>
+          <span className="text-yellow-700">
+            Duplicates: {detectedAnalysis.duplicates.size}
+          </span>
+          <span className="text-red-600">
+            Invalid: {detectedAnalysis.invalid.length}
+          </span>
+        </div>
+        <p className="mt-1 text-muted-foreground">
+          Edit a number if needed. Keep camera on the next bond — scanning
+          continues.
+        </p>
+      </div>
+
+      {previewNumbers.length === 0 ? (
+        <div className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
+          No bonds detected yet. Put the 7-digit number inside the green box.
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {previewNumbers
+            .map((numObj, index) => ({ ...numObj, index }))
+            .reverse()
+            .map((numObj) => {
+              const { value } = numObj;
+              const isInvalid = detectedAnalysis.invalid.includes(value);
+              const isDuplicate = detectedAnalysis.duplicates.has(value);
+              const doubtful =
+                numObj.minConfidence !== undefined &&
+                numObj.minConfidence < DOUBTFUL_THRESHOLD;
+
+              return (
+                <div
+                  key={numObj.index}
+                  className={`space-y-2 rounded-lg border p-2 ${
+                    isInvalid
+                      ? "border-red-300 bg-red-50"
+                      : isDuplicate
+                        ? "border-yellow-300 bg-yellow-50"
+                        : doubtful
+                          ? "border-orange-300 bg-orange-50"
+                          : "border-gray-200 bg-white"
+                  }`}
+                >
+                  <div className="flex items-start gap-2">
+                    <div
+                      className="h-16 flex-1 rounded border border-gray-200 bg-gray-50 bg-contain bg-center bg-no-repeat"
+                      style={
+                        numObj.lineCrop
+                          ? { backgroundImage: `url(${numObj.lineCrop})` }
+                          : undefined
+                      }
+                    >
+                      {!numObj.lineCrop && (
+                        <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+                          No preview
+                        </div>
+                      )}
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => handleDetectedRemove(numObj.index)}
+                      aria-label="Remove detected bond"
+                    >
+                      x
+                    </Button>
+                  </div>
+
+                  <Input
+                    value={value}
+                    inputMode="numeric"
+                    maxLength={7}
+                    placeholder="7-digit bond number"
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) =>
+                      handleDetectedNumberChange(numObj.index, e.target.value)
+                    }
+                    aria-label={`Bond number ${numObj.index + 1}`}
+                    className={`h-10 w-full text-center text-lg font-semibold tracking-[0.2em] ${
+                      isInvalid
+                        ? "border-red-400 bg-red-50 text-red-900"
+                        : isDuplicate
+                          ? "border-yellow-400 bg-yellow-50 text-yellow-900"
+                          : doubtful
+                            ? "border-orange-400 bg-orange-50 text-orange-900"
+                            : "border-gray-300 bg-white text-gray-900"
+                    }`}
+                  />
+                </div>
+              );
+            })}
+        </div>
+      )}
+    </div>
+  );
+
   return (
-    <div className="relative bg-white rounded-xl border-4 border-black/60 p-6 flex flex-col shadow-2xl mx-auto transition-all duration-300 hover:shadow-[0_20px_30px_rgba(0,0,0,0.3)] hover:-translate-y-2 hover:scale-[1.03] will-change-transform">
+    <>
+      <div className="relative bg-white rounded-xl border-4 border-black/60 p-6 flex flex-col shadow-2xl mx-auto transition-all duration-300 hover:shadow-[0_20px_30px_rgba(0,0,0,0.3)] hover:-translate-y-2 hover:scale-[1.03] will-change-transform">
       {/* Dropdown Menu */}
       <div className="absolute top-4 right-4">
         <DropdownMenu>
@@ -450,72 +674,42 @@ export default function BondCard({
         Add Serial Range
       </Button>
 
-      {/* Camera */}
-      {/* Camera */}
-      <div className="mt-4 flex flex-col gap-2">
-        <div className="relative">
-          <video
-            ref={videoRef}
-            className={`border rounded w-full max-h-60 ${!stream ? "hidden" : ""}`}
-            autoPlay
-            muted
-          />
-          {stream && (
-            <div className="absolute inset-0 pointer-events-none">
-              <Button
-                type="button"
-                size="sm"
-                onClick={switchCamera}
-                disabled={switching}
-                className="pointer-events-auto absolute top-2 right-2 z-10 bg-black/70 text-white hover:bg-black/90 rounded-full gap-1.5"
-                aria-label="Switch camera"
-              >
-                <SwitchCamera className="h-4 w-4" />
-                <span className="text-xs">Switch</span>
-              </Button>
-              {/* Dark overlay with hole in the middle */}
-              <div className="absolute inset-0 bg-black/40" />
-              <div
-                className="absolute border-2 border-green-400 rounded"
-                style={{
-                  left: `${GUIDE_BOX.leftPct}%`,
-                  top: `${GUIDE_BOX.topPct}%`,
-                  width: `${GUIDE_BOX.widthPct}%`,
-                  height: `${GUIDE_BOX.heightPct}%`,
-                  boxShadow: "0 0 0 9999px rgba(0,0,0,0.4)", // punches hole in overlay
-                }}
-              >
-                {/* Corner marks */}
-                <span className="absolute -top-1 -left-1 w-3 h-3 border-t-2 border-l-2 border-green-400" />
-                <span className="absolute -top-1 -right-1 w-3 h-3 border-t-2 border-r-2 border-green-400" />
-                <span className="absolute -bottom-1 -left-1 w-3 h-3 border-b-2 border-l-2 border-green-400" />
-                <span className="absolute -bottom-1 -right-1 w-3 h-3 border-b-2 border-r-2 border-green-400" />
-                <p className="absolute -bottom-6 w-full text-center text-green-400 text-xs">
-                  Align bond number here
-                </p>
-              </div>
-            </div>
-          )}
+      <canvas ref={canvasRef} className="hidden" />
+
+      {!stream && previewNumbers.length > 0 && (
+        <div className="mt-4 space-y-3 rounded-lg border border-neutral-300 p-3">
+          <div className="flex items-center justify-between">
+            <h4 className="text-sm font-semibold">Detected Bonds</h4>
+            <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium">
+              {previewNumbers.length}
+            </span>
+          </div>
+          <div className="max-h-80 overflow-auto">
+            {renderDetectedContent()}
+          </div>
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              disabled={addingPreview}
+              onClick={() => {
+                setPreviewNumbers([]);
+                previewNumbersRef.current = [];
+              }}
+            >
+              Clear
+            </Button>
+            <Button
+              onClick={handleAddDetectedBonds}
+              disabled={addingPreview || validDetectedCount === 0}
+              className="flex-1"
+            >
+              {addingPreview
+                ? "Adding..."
+                : `Add ${validDetectedCount} Bonds`}
+            </Button>
+          </div>
         </div>
-        {stream && (
-          <p
-            className={`text-xs text-center font-medium ${
-              scanStatus.startsWith("Too dark") ||
-              scanStatus.startsWith("Too blurry") ||
-              scanStatus.startsWith("Recognition") ||
-              scanStatus.startsWith("Recognition model")
-                ? "text-red-600"
-                : scanStatus.startsWith("Accepted")
-                  ? "text-green-600"
-                  : "text-gray-600"
-            }`}
-            aria-live="polite"
-          >
-            {scanStatus}
-          </p>
-        )}
-        <canvas ref={canvasRef} className="hidden" />
-      </div>
+      )}
       <div className="mt-4 grid grid-cols-2 gap-2">
         <Link href={`/cards/${cardId}`}>
           <Button
@@ -595,202 +789,6 @@ export default function BondCard({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      {/* Preview Modal */}
-      <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
-        <DialogContent className="sm:max-w-[900px]">
-          <DialogHeader>
-            <DialogTitle>Detected Bonds</DialogTitle>
-          </DialogHeader>
-          <div className="max-h-[60vh] overflow-auto border p-3 text-sm space-y-2">
-            <div className="text-xs text-muted-foreground mb-2">
-              Orange digits are low-confidence. Tap any digit to edit it before
-              saving.
-            </div>
-            {/* Summary */}
-            <div className="text-sm mb-3 space-y-1">
-              {(() => {
-                const analysis = analyzeBanglaPrizeBonds(
-                  previewNumbers.map((p) => p.value),
-                );
-                return (
-                  <>
-                    <p>✅ Valid: {analysis.valid.length}</p>
-                    <p className="text-yellow-600">
-                      ⚠ Duplicates: {analysis.duplicates.size}
-                    </p>
-                    <p className="text-red-600">
-                      ❌ Invalid: {analysis.invalid.length}
-                    </p>
-                  </>
-                );
-              })()}
-            </div>
-
-            {/* Editable numbers */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {previewNumbers
-                .map((numObj, index) => ({ ...numObj, index }))
-                .reverse()
-                .map((numObj) => {
-                  const { value } = numObj;
-                  const numbers = previewNumbers.map((p) => p.value);
-                  const analysis = analyzeBanglaPrizeBonds(numbers);
-
-                  const isInvalid = analysis.invalid.includes(value);
-                  const isDuplicate = analysis.duplicates.has(value);
-
-                  const handleDigitChange = (pos: number, raw: string) => {
-                    const cleaned = convert(raw).replace(/\D/g, "");
-                    const nextChar = cleaned.slice(-1) || " ";
-                    const chars = (value + "       ").slice(0, 7).split("");
-                    chars[pos] = nextChar;
-                    const newValue = chars.join("");
-                    setPreviewNumbers((prev) =>
-                      prev.map((p, idx) =>
-                        idx === numObj.index
-                          ? {
-                              ...p,
-                              value: newValue,
-                              confidences: p.confidences?.map((c, ci) =>
-                                ci === pos ? 1 : c,
-                              ),
-                            }
-                          : p,
-                      ),
-                    );
-                  };
-
-                  const handleRemove = () => {
-                    setPreviewNumbers((prev) =>
-                      prev.filter((_, idx) => idx !== numObj.index),
-                    );
-                  };
-
-                  return (
-                    <div
-                      key={numObj.index}
-                      className={`rounded-lg border p-2 space-y-2 ${
-                        isInvalid
-                          ? "border-red-300 bg-red-50"
-                          : isDuplicate
-                            ? "border-yellow-300 bg-yellow-50"
-                            : "border-gray-200 bg-white"
-                      }`}
-                    >
-                      <div className="flex items-start gap-2">
-                        <div
-                          className="h-16 flex-1 rounded border border-gray-200 bg-contain bg-center bg-no-repeat"
-                          style={
-                            numObj.lineCrop
-                              ? { backgroundImage: `url(${numObj.lineCrop})` }
-                              : undefined
-                          }
-                        />
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          onClick={handleRemove}
-                          aria-label="Remove detected bond"
-                        >
-                          x
-                        </Button>
-                      </div>
-
-                      <div className="grid grid-cols-7 gap-1">
-                        {Array.from({ length: 7 }).map((_, pos) => {
-                          const ch = (value + "       ").slice(0, 7)[pos];
-                          const char = ch === " " ? "" : ch;
-                          const conf = numObj.confidences?.[pos];
-                          const doubtful =
-                            conf !== undefined && conf < DOUBTFUL_THRESHOLD;
-                          const crop = numObj.digitCrops?.[pos];
-                          return (
-                            <div
-                              key={pos}
-                              className="flex flex-col items-center gap-1"
-                            >
-                              {crop && (
-                                <div
-                                  className={`h-9 w-7 rounded border-2 bg-contain bg-center bg-no-repeat ${
-                                    doubtful
-                                      ? "border-orange-500 bg-orange-50"
-                                      : "border-gray-200 bg-gray-50"
-                                  }`}
-                                  style={{ backgroundImage: `url(${crop})` }}
-                                />
-                              )}
-                              <Input
-                                value={char}
-                                inputMode="numeric"
-                                maxLength={1}
-                                onFocus={(e) => e.target.select()}
-                                onChange={(e) =>
-                                  handleDigitChange(pos, e.target.value)
-                                }
-                                aria-label={`Digit ${pos + 1}`}
-                                className={`h-9 w-full px-0 text-center text-base font-semibold ${
-                                  doubtful
-                                    ? "border-orange-500 bg-orange-100 text-orange-900"
-                                    : "border-gray-300 bg-white text-gray-900"
-                                }`}
-                              />
-                              {doubtful && conf !== undefined && (
-                                <span className="text-[9px] leading-none text-orange-600">
-                                  {Math.round(conf * 100)}%
-                                </span>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  );
-                })}
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setIsPreviewOpen(false);
-                setPreviewNumbers([]);
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={stopCamera}
-              className="flex-1 bg-red-600 text-white hover:bg-red-500 rounded-md"
-              disabled={!stream}
-            >
-              Stop Camera
-            </Button>
-            <Button
-              disabled={loading}
-              onClick={async () => {
-                const numbers = previewNumbers.map((p) => p.value.trim());
-                const { valid } = analyzeBanglaPrizeBonds(numbers);
-                if (valid.length === 0) return;
-
-                setIsLoading(true);
-                await onAddBond(cardId, valid);
-                setIsLoading(false);
-
-                setPreviewNumbers([]);
-                setIsPreviewOpen(false);
-              }}
-            >
-              {loading
-                ? "Adding..."
-                : `Add ${
-                    analyzeBanglaPrizeBonds(previewNumbers.map((p) => p.value))
-                      .valid.length
-                  } Bonds`}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
       <RangeBondDialog
         open={isRangeOpen}
         onOpenChange={setIsRangeOpen}
@@ -798,6 +796,112 @@ export default function BondCard({
         onSave={(numbers) => onAddBond(cardId, numbers)}
         disabled={isLoading}
       />
-    </div>
+      </div>
+
+      {stream && (
+        <div className="fixed inset-0 z-50 flex h-[100dvh] flex-col gap-2 bg-neutral-950 p-2 text-white sm:gap-3 sm:p-3 md:flex-row md:p-4">
+          <section className="flex min-h-0 flex-1 flex-col gap-2">
+            <div
+              ref={cameraPaneRef}
+              className="relative min-h-0 flex-1 overflow-hidden rounded-xl bg-black"
+            >
+              <video
+                ref={videoRef}
+                className="h-full w-full object-contain"
+                autoPlay
+                muted
+                playsInline
+              />
+
+              {cameraFit && (
+                <div
+                  className="pointer-events-none absolute rounded border-2 border-green-400"
+                  style={{
+                    left:
+                      cameraFit.left +
+                      (cameraFit.width * GUIDE_BOX.leftPct) / 100,
+                    top:
+                      cameraFit.top +
+                      (cameraFit.height * GUIDE_BOX.topPct) / 100,
+                    width: (cameraFit.width * GUIDE_BOX.widthPct) / 100,
+                    height: (cameraFit.height * GUIDE_BOX.heightPct) / 100,
+                    boxShadow: "0 0 0 9999px rgba(0,0,0,0.5)",
+                  }}
+                >
+                  <span className="absolute -left-1 -top-1 h-3 w-3 border-l-2 border-t-2 border-green-300" />
+                  <span className="absolute -right-1 -top-1 h-3 w-3 border-r-2 border-t-2 border-green-300" />
+                  <span className="absolute -bottom-1 -left-1 h-3 w-3 border-b-2 border-l-2 border-green-300" />
+                  <span className="absolute -bottom-1 -right-1 h-3 w-3 border-b-2 border-r-2 border-green-300" />
+                  <p className="absolute -bottom-5 left-0 w-full whitespace-nowrap text-center text-[10px] font-medium text-green-400 sm:text-xs">
+                    Align 7 digits inside box
+                  </p>
+                </div>
+              )}
+
+              <Button
+                type="button"
+                size="sm"
+                onClick={switchCamera}
+                disabled={switching}
+                className="absolute right-2 top-2 z-10 gap-1.5 rounded-full bg-black/70 text-white hover:bg-black/90"
+                aria-label="Switch camera"
+              >
+                <SwitchCamera className="h-4 w-4" />
+                <span className="text-xs">Switch</span>
+              </Button>
+              <div className="absolute left-2 top-2 z-10 rounded-full bg-black/60 px-2 py-1 text-[11px] text-white/90">
+                {facingMode === "environment" ? "Back camera" : "Front camera"}
+              </div>
+            </div>
+
+            <div className="rounded-lg bg-neutral-900 px-3 py-2 text-center">
+              <p
+                className={`text-xs font-medium sm:text-sm ${scanStatusClass}`}
+                aria-live="polite"
+              >
+                {scanStatus}
+              </p>
+            </div>
+          </section>
+
+          <aside className="flex max-h-[45dvh] min-h-0 w-full shrink-0 flex-col overflow-hidden rounded-xl bg-white text-black md:max-h-none md:w-[420px] lg:w-[460px]">
+            <div className="flex items-center justify-between border-b px-3 py-2">
+              <div>
+                <h2 className="text-sm font-semibold">Detected Bonds</h2>
+                <p className="text-[11px] text-muted-foreground">
+                  Camera stays visible while you review.
+                </p>
+              </div>
+              <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium">
+                {previewNumbers.length}
+              </span>
+            </div>
+
+            <div className="min-h-0 flex-1 overflow-auto p-3">
+              {renderDetectedContent()}
+            </div>
+
+            <div className="flex gap-2 border-t p-3">
+              <Button
+                variant="outline"
+                onClick={stopCamera}
+                className="border-neutral-300"
+              >
+                Stop
+              </Button>
+              <Button
+                onClick={handleAddDetectedBonds}
+                disabled={addingPreview || validDetectedCount === 0}
+                className="flex-1"
+              >
+                {addingPreview
+                  ? "Adding..."
+                  : `Add ${validDetectedCount} Bonds`}
+              </Button>
+            </div>
+          </aside>
+        </div>
+      )}
+    </>
   );
 }

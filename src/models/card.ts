@@ -11,6 +11,7 @@ export interface ICard extends Document {
   name: string;
   prizeBonds: IPrizeBond[];
   totalWin: number;
+  order: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -30,6 +31,7 @@ const CardSchema = new Schema<ICard>(
       required: true,
     },
     totalWin: { type: Number, default: 0 },
+    order: { type: Number, default: 0 },
     prizeBonds: [PrizeBondSchema],
   },
   { timestamps: true }
